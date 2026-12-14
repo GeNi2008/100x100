@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.14-3";
+const APP_VERSION = "2026.12.14-4";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -144,13 +144,14 @@ function wendeAn(d, a) {
       break;
     }
     case "schritte": if (a.n > 0) { d.schritte[a.datum] = a.n; (d.schrittQuelle = d.schrittQuelle || {})[a.datum] = "hand"; } else delete d.schritte[a.datum]; break;
-    case "import": {                                  // Samsung Health: eigene Einträge von Hand bleiben
+    case "import": {                                  // Samsung Health / Health Connect: eigene Einträge von Hand bleiben
+      const q = a.quelle || "samsung";
       for (const [datum, h] of Object.entries(a.schlaf || {})) {
         const alt = d.schlaf[datum] || {};
-        if (!alt.stunden || alt.quelle !== "hand") d.schlaf[datum] = Object.assign({}, alt, { stunden: h, quelle: "samsung" });
+        if (!alt.stunden || alt.quelle !== "hand") d.schlaf[datum] = Object.assign({}, alt, { stunden: h, quelle: q });
       }
       for (const [datum, n] of Object.entries(a.schritte || {})) if (!d.schritte[datum] || (d.schrittQuelle || {})[datum] !== "hand") {
-        d.schritte[datum] = n; (d.schrittQuelle = d.schrittQuelle || {})[datum] = "samsung";
+        d.schritte[datum] = n; (d.schrittQuelle = d.schrittQuelle || {})[datum] = q;
       }
       break;
     }
@@ -415,9 +416,23 @@ function toast(text, rueckgaengig) {
   k.onclick = () => { t.classList.remove("an"); rueckgaengig && rueckgaengig(); };
   t.classList.add("an"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("an"), 4500);
 }
+/* ================= Android-App (window.HundertApp) ================= */
+const NATIV = window.HundertApp || null;
+const nativWarte = {};
+window.hundertAntwort = (id, daten) => { const f = nativWarte[id]; delete nativWarte[id]; if (f) f(daten); };
+function nativ(methode, ...args) {                       // Aufruf mit Antwort per Rückruf, höchstens 60 s warten
+  return new Promise(res => {
+    if (!NATIV?.[methode]) return res({ fehler: "nicht da" });
+    const id = neueId(); nativWarte[id] = res;
+    try { NATIV[methode](id, ...args); } catch (e) { delete nativWarte[id]; return res({ fehler: String(e) }); }
+    setTimeout(() => { if (nativWarte[id]) { delete nativWarte[id]; res({ fehler: "keine Antwort" }); } }, 60000);
+  });
+}
 function vibrieren(muster) { if (geraet.vibration && navigator.vibrate) navigator.vibrate(muster); }
 function sag(text) {
-  if (geraet.ansage === "aus" || !("speechSynthesis" in window)) return;
+  if (geraet.ansage === "aus") return;
+  if (NATIV?.sprechen) { try { NATIV.sprechen(String(text)); } catch {} return; }
+  if (!("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 1.15;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
@@ -509,12 +524,14 @@ $("#feier-teilen").onclick = () => teilen();
 async function teilen(text) {
   if (!text) { const a = auswertung(D);
     text = `Tag ${a.tagNr} von ${a.dauer}: ${a.heute.summe} Liegestütze${a.heute.geschafft ? " ✅" : ""}\n🔥 ${a.serie} Tage am Stück, ${tausender(a.gesamt)} insgesamt. #100x100`; }
+  if (NATIV?.teilen) { NATIV.teilen(text); return; }
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast("Text kopiert"); } } catch {}
 }
 
 /* ================= Zählen mit der Nase ================= */
 let zn = 0, zletzt = 0, wakeLock = null, zbasis = 0, zTest = false;
 async function wachHalten(an) {
+  if (NATIV?.wach) { try { NATIV.wach(!!an); } catch {} return; }
   try { if (an && !wakeLock) wakeLock = await navigator.wakeLock?.request("screen"); else if (!an && wakeLock) { await wakeLock.release(); wakeLock = null; } } catch {}
 }
 function zaehlerAuf(opt = {}) {
@@ -652,6 +669,7 @@ $("#e-ki").onclick = () => { $("#d-einst").close(); kiSchluesselBogen(); };
 
 /* ================= Sicherung und Export ================= */
 function datei(inhalt, name, typ) {
+  if (NATIV?.speichern) { const ok = NATIV.speichern(name, typ, String(inhalt)); toast(ok ? `${name} liegt in Downloads` : "Speichern hat nicht geklappt"); return null; }
   const blob = new Blob([inhalt], { type: typ }), a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -662,7 +680,7 @@ async function sicherungSpeichern() {
   const inhalt = JSON.stringify({ app: "100x100", gesichert: D.meta.letzteSicherung, daten: D }), name = `100x100-Sicherung-${heuteIso()}.json`;
   const f = new File([inhalt], name, { type: "application/json" });
   try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); toast("Sicherung geteilt"); zeichne(); return; } } catch (e) { if (e.name === "AbortError") return; }
-  datei(inhalt, name, "application/json"); toast("Sicherung gespeichert (Downloads)"); zeichne();
+  datei(inhalt, name, "application/json"); if (!NATIV) toast("Sicherung gespeichert (Downloads)"); zeichne();
 }
 $("#e-backup").onclick = sicherungSpeichern;
 $("#e-restore").onclick = () => $("#e-restore-datei").click();
@@ -710,6 +728,7 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["🤖", "Android-App mit Health Connect", "Unter ⚙ gibt es 100 × 100 als App – sie holt Schlaf und Schritte automatisch aus Samsung Health."],
   ["📱", "Kamera zählt jetzt auch von vorne", "Handy ca. 1 m vor den Kopf auf den Boden stellen – die App erkennt selbst, ob sie von vorne oder von der Seite filmt."],
   ["❄", "Joker für deine Serie", "Alle 7 geschafften Tage am Stück bekommst du einen Joker (höchstens 2). Fehlt mal ein Tag, rettet er automatisch deine Serie."],
   ["⭕", "Tagesringe", "Liegestütze, Trinken und Eiweiß als Ringe auf der Startseite. Alle zu: +10 XP."],
@@ -757,6 +776,7 @@ function start() {
   setInterval(() => { if (heuteIso() !== letzterTag) { letzterTag = heuteIso(); gezeichnet = -1; zeichne(); } }, 30000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { gezeichnet = -1; zeichne(); updatePruefen(); } });
   setTimeout(updatePruefen, 4000);
+  $("#e-android").hidden = !!NATIV || !/Android/i.test(navigator.userAgent);
   const gesehen = laden("lz_version", null);
   const kannteApp = HATTE_DATEN || !!navigator.serviceWorker?.controller;   // schon mal geöffnet (alter Service Worker aktiv)?
   if (gesehen !== APP_VERSION) { if (kannteApp) setTimeout(neuigkeitenZeigen, 600); else merken("lz_version", APP_VERSION); }

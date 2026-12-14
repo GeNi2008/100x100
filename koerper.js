@@ -83,7 +83,7 @@ RENDER.push(function zeichneKoerper() {
   // Schlaf und Energie (Eintrag gilt für den Tag des Aufwachens)
   const s = D.schlaf[heute] || {};
   if (document.activeElement !== $("#schlaf-h")) $("#schlaf-h").value = s.stunden ?? "";
-  $("#schlaf-quelle").textContent = s.quelle === "samsung" ? "aus Samsung Health" : "Stunden";
+  $("#schlaf-quelle").textContent = s.quelle === "samsung" ? "aus Samsung Health" : s.quelle === "health" ? "aus Health Connect" : "Stunden";
   const skala = (id, symbole, feld) => {
     if (!$(id).children.length) {
       $(id).innerHTML = symbole.map((sy, i) => `<button data-wert="${i + 1}" aria-label="${i + 1} von 5">${sy}</button>`).join("");
@@ -104,7 +104,7 @@ RENDER.push(function zeichneKoerper() {
   // Schritte
   const st = D.schritte[heute] || 0, sz = D.einstellungen.schritteZiel;
   if (document.activeElement !== $("#schritte")) $("#schritte").value = st || "";
-  $("#schritte-rest").textContent = sz ? `von ${tausender(sz)} Schritten${st >= sz ? " ✓" : ""}` : (D.schrittQuelle || {})[heute] === "samsung" ? "Schritte heute (Samsung)" : "Schritte heute";
+  $("#schritte-rest").textContent = sz ? `von ${tausender(sz)} Schritten${st >= sz ? " ✓" : ""}` : (D.schrittQuelle || {})[heute] === "samsung" ? "Schritte heute (Samsung)" : (D.schrittQuelle || {})[heute] === "health" ? "Schritte heute (Health Connect)" : "Schritte heute";
 
 });
 let fotosGeladen = false;
@@ -177,13 +177,70 @@ function samsungAuswerten(dateien) {
       }
     }
   }
+  return { schlaf: schlafProTag(schlafIntervalle), schritte };
+}
+function schlafProTag(schlafIntervalle) {                          // überlappende Einträge zusammenfassen, Stunden pro Aufwach-Tag
   const schlaf = {};
-  for (const [tag, iv] of Object.entries(schlafIntervalle)) {        // überlappende Einträge zusammenfassen
+  for (const [tag, iv] of Object.entries(schlafIntervalle)) {
     iv.sort((x, y) => x[0] - y[0]); let summe = 0, [a, b] = iv[0];
     for (const [c, d] of iv.slice(1)) { if (c <= b) b = Math.max(b, d); else { summe += b - a; [a, b] = [c, d]; } }
     summe += b - a; schlaf[tag] = Math.round(summe / 36e5 * 4) / 4;
   }
-  return { schlaf, schritte };
+  return schlaf;
+}
+
+/* ================= Health Connect (nur in der Android-App) ================= */
+let hcStand = null, hcLaeuft = false;
+async function hcPruefen() {
+  if (!NATIV) return;
+  hcStand = await nativ("gesundheitStatus"); hcZeigen();
+  if (hcStand.status === "ok" && (hcStand.schlaf || hcStand.schritte)) hcAbgleich(true);
+}
+async function hcAbgleich(still) {
+  if (hcLaeuft || !NATIV) return;
+  if (still && Date.now() - laden("lz_hc_zuletzt", 0) < 10 * 60000) return;      // höchstens alle 10 Minuten von selbst
+  hcLaeuft = true; hcZeigen("Hole Schlaf und Schritte …");
+  const r = await nativ("gesundheitLesen", 14); hcLaeuft = false;
+  if (r.fehler) { hcZeigen(`Hat nicht geklappt: ${r.fehler}`); return; }
+  const iv = {};
+  for (const [a, b] of r.schlaf || []) {
+    if (!a || !b || b <= a || b - a > 16 * 3600000) continue;
+    const tag = ausMs(b - (b % TAG_MS)); (iv[tag] = iv[tag] || []).push([a, b]);
+  }
+  const schlaf = schlafProTag(iv), schritte = r.schritte || {};
+  merken("lz_hc_zuletzt", Date.now());
+  const vorher = JSON.stringify([D.schlaf, D.schritte]);
+  if (Object.keys(schlaf).length || Object.keys(schritte).length) aktion({ typ: "import", schlaf, schritte, quelle: "health" });
+  const neu = JSON.stringify([D.schlaf, D.schritte]) !== vorher;
+  hcZeigen(`${Object.keys(schlaf).length} Nächte, ${Object.keys(schritte).length} Tage Schritte geholt${neu ? "" : " (nichts Neues)"}.`);
+}
+function hcZeigen(meldung) {
+  const b = $("#hc-block"); if (!NATIV) return; b.hidden = false; $("#samsung-block").hidden = !!(hcStand?.status === "ok" && hcStand.schlaf && hcStand.schritte);
+  const s = hcStand || {}, z = laden("lz_hc_zuletzt", 0);
+  let text, knoepfe = "";
+  if (!hcStand) text = "Prüfe Health Connect …";
+  else if (s.status === "fehlt") { text = "Health Connect ist auf diesem Handy nicht installiert."; knoepfe = `<button class="knopf kurz" data-hc="installieren">Health Connect installieren</button>`; }
+  else if (s.status === "update") { text = "Health Connect braucht ein Update."; knoepfe = `<button class="knopf kurz" data-hc="installieren">Aktualisieren</button>`; }
+  else if (s.status !== "ok") text = `Health Connect antwortet nicht (${esc(s.fehler || s.status)}).`;
+  else if (!s.schlaf && !s.schritte) { text = "Erlaube der App einmal, Schlaf und Schritte zu lesen. In Samsung Health muss unter Einstellungen → Health Connect das Teilen eingeschaltet sein."; knoepfe = `<button class="knopf kurz haupt" data-hc="erlauben">Erlauben</button>`; }
+  else {
+    text = `Verbunden: ${[s.schlaf && "Schlaf", s.schritte && "Schritte"].filter(Boolean).join(" und ")}. Wird bei jedem Öffnen geholt.${z ? ` Zuletzt: ${datumDe(isoLokal(new Date(z)))}, ${new Date(z).toTimeString().slice(0, 5)} Uhr.` : ""}`;
+    knoepfe = `<button class="knopf kurz" data-hc="holen">Jetzt holen</button><button class="textknopf" data-hc="einstellungen">Health Connect öffnen</button>`;
+    if (!s.schlaf || !s.schritte) knoepfe += `<button class="textknopf" data-hc="erlauben">Auch ${s.schlaf ? "Schritte" : "Schlaf"} erlauben</button>`;
+  }
+  $("#hc-text").innerHTML = text + (meldung ? `<br><b style="color:var(--kreide)">${esc(meldung)}</b>` : "");
+  $("#hc-knoepfe").innerHTML = knoepfe;
+  $$("#hc-knoepfe [data-hc]").forEach(k => k.onclick = async () => {
+    const was = k.dataset.hc;
+    if (was === "installieren") NATIV.gesundheitInstallieren();
+    else if (was === "einstellungen") NATIV.gesundheitEinstellungen();
+    else if (was === "holen") hcAbgleich(false);
+    else if (was === "erlauben") { const r = await nativ("gesundheitAnfragen"); hcStand = await nativ("gesundheitStatus"); hcZeigen(r.fehler ? `Hat nicht geklappt: ${r.fehler}` : ""); if (hcStand.schlaf || hcStand.schritte) hcAbgleich(false); }
+  });
+}
+if (NATIV) {
+  hcPruefen();
+  window.addEventListener("hundertapp-aktiv", () => hcPruefen());
 }
 $("#samsung-laden").onclick = () => $("#samsung-datei").click();
 $("#samsung-datei").onchange = async e => {

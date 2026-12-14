@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.14-3">
+<link rel="stylesheet" href="style.css?v=2026.12.14-4">
 </head>
 <body data-tab="heute">
 
@@ -171,7 +171,13 @@
       <div class="zeile2"><input id="schritte" class="kleinfeld" type="number" inputmode="numeric" min="0" max="200000" placeholder="0" aria-label="Schritte heute"><span class="leise" id="schritte-rest">Schritte heute</span></div>
     </div>
 
-    <div class="block">
+    <div class="block karte" id="hc-block" hidden>
+      <h3 style="margin-top:0">Automatisch aus Health Connect</h3>
+      <p class="leise klein" id="hc-text" style="margin:0 0 8px"></p>
+      <div class="knopfzeile" id="hc-knoepfe"></div>
+    </div>
+
+    <div class="block" id="samsung-block">
       <h3>Aus Samsung Health holen</h3>
       <p class="leise" style="margin:0 0 8px">Eine Website darf Samsung Health nicht direkt auslesen. So geht es trotzdem: Samsung Health → Menü → Einstellungen → <b>Persönliche Daten herunterladen</b>. Dann hier die Dateien (oder die ZIP) auswählen – Schlaf und Schritte werden übernommen.</p>
       <button class="knopf kurz" id="samsung-laden">Samsung-Dateien auswählen</button>
@@ -228,6 +234,7 @@
         <li>Du musst ganz zu sehen sein: Kopf, Arme und Füße. Gutes Licht hilft.</li>
         <li>Die App zählt, wenn der Ellbogen unten stark gebeugt und oben fast gestreckt ist. Halbe Liegestütze zählen nicht.</li>
         <li>Nach ein paar Sekunden Pause speichert sie den Satz selbst. Du kannst einfach liegen bleiben und weitermachen.</li>
+        <li><b>Android-App:</b> Unter ⚙ gibt es 100 × 100 auch als App. Die holt Schlaf und Schritte automatisch aus Health Connect – dafür in Samsung Health unter Einstellungen → Health Connect das Teilen von Schlaf und Schritten einschalten.</li>
         <li><b>Von vorne geht auch:</b> Handy etwa 1 m vor deinen Kopf auf den Boden stellen (an eine Flasche lehnen), Kamera schaut dich an. Schultern und beide Hände müssen zu sehen sein. Von vorne kann die App die Körperlinie nicht prüfen – dafür seitlich filmen.</li>
         <li>Bei Liegestützen achtet die Kamera auch auf die Körperlinie: Hängt die Hüfte durch oder ist der Po zu hoch, sagt sie Bescheid und markiert die Linie rot. Bei „streng“ zählt so ein Liegestütz gar nicht.</li>
         <li>Zählt sie zu streng oder zu locker: ⚙ → Kamera-Strenge.</li>
@@ -480,6 +487,17 @@
   <p class="leise" id="e-ki-status" style="margin:0"></p>
   <button class="textknopf" id="e-ki">Gemini-Schlüssel ändern</button>
 
+  <div id="e-android" hidden>
+    <h3>Android-App</h3>
+    <p class="leise" style="margin:0 0 6px">Mit der App holt sich 100 × 100 Schlaf und Schritte automatisch aus Samsung Health (über Health Connect). Updates kommen weiter von selbst.</p>
+    <ol class="leise klein" style="margin:0 0 6px;padding-left:20px">
+      <li>Erst hier unten „Sicherung speichern“ (für den Umzug deiner Daten).</li>
+      <li>App laden und öffnen, Installation erlauben.</li>
+      <li>In der App: ⚙ → „Sicherung laden“ → die Datei aus Downloads.</li>
+    </ol>
+    <a class="knopf kurz" id="e-apk" href="app/100x100.apk" download style="display:inline-block;text-decoration:none">App laden (APK, 10 MB)</a>
+  </div>
+
   <h3>Sicherung</h3>
   <p class="leise" id="e-sicherung" style="margin:0"></p>
   <div class="knoepfe" style="margin-top:8px"><button class="knopf" id="e-backup">Sicherung speichern</button><button class="knopf" id="e-restore">Sicherung laden</button></div>
@@ -564,12 +582,12 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.14-3"></script>
-<script src="essen.js?v=2026.12.14-3"></script>
-<script src="koerper.js?v=2026.12.14-3"></script>
-<script src="verlauf.js?v=2026.12.14-3"></script>
-<script src="motivation.js?v=2026.12.14-3"></script>
-<script src="workout.js?v=2026.12.14-3"></script>
+<script src="app.js?v=2026.12.14-4"></script>
+<script src="essen.js?v=2026.12.14-4"></script>
+<script src="koerper.js?v=2026.12.14-4"></script>
+<script src="verlauf.js?v=2026.12.14-4"></script>
+<script src="motivation.js?v=2026.12.14-4"></script>
+<script src="workout.js?v=2026.12.14-4"></script>
 <script>start();</script>
 </body>
 </html>

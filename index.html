@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.14-2">
+<link rel="stylesheet" href="style.css?v=2026.12.14-3">
 </head>
 <body data-tab="heute">
 
@@ -44,7 +44,7 @@
     <div class="zahlzeile"><span id="zahl">0</span><span id="zahlrest">von 100</span></div>
     <p id="vergleich"></p>
     <p id="hinweis"></p>
-    <button class="band" id="btn-kamera">Kamera zählt mit<small>Handy quer hinstellen, seitlich von dir – zählt und speichert selbst</small></button>
+    <button class="band" id="btn-kamera">Kamera zählt mit<small>Handy seitlich oder vor dich stellen – zählt und speichert selbst</small></button>
     <button class="zweit" id="btn-nase">Mit der Nase zählen<small>Handy unter dein Gesicht, bei jeder Wiederholung antippen</small></button>
 
     <div class="block">
@@ -228,6 +228,7 @@
         <li>Du musst ganz zu sehen sein: Kopf, Arme und Füße. Gutes Licht hilft.</li>
         <li>Die App zählt, wenn der Ellbogen unten stark gebeugt und oben fast gestreckt ist. Halbe Liegestütze zählen nicht.</li>
         <li>Nach ein paar Sekunden Pause speichert sie den Satz selbst. Du kannst einfach liegen bleiben und weitermachen.</li>
+        <li><b>Von vorne geht auch:</b> Handy etwa 1 m vor deinen Kopf auf den Boden stellen (an eine Flasche lehnen), Kamera schaut dich an. Schultern und beide Hände müssen zu sehen sein. Von vorne kann die App die Körperlinie nicht prüfen – dafür seitlich filmen.</li>
         <li>Bei Liegestützen achtet die Kamera auch auf die Körperlinie: Hängt die Hüfte durch oder ist der Po zu hoch, sagt sie Bescheid und markiert die Linie rot. Bei „streng“ zählt so ein Liegestütz gar nicht.</li>
         <li>Zählt sie zu streng oder zu locker: ⚙ → Kamera-Strenge.</li>
       </ul>
@@ -334,7 +335,7 @@
     <div id="k-titel" class="leise"></div>
     <div id="k-zahl">0<small>noch 100</small></div>
     <div id="k-status">Kamera startet …</div>
-    <div id="k-info">Handy quer hinstellen, 1,5–2 m seitlich. Du musst ganz zu sehen sein.</div>
+    <div id="k-info">Handy seitlich hinstellen (1,5–2 m, ganzer Körper im Bild) oder vor dich (ca. 1 m vor den Kopf, Schultern und Hände im Bild). Die App erkennt selbst, von wo sie filmt.</div>
     <div id="k-form"></div>
     <div id="k-auto"><span id="k-auto-text"></span><button id="k-weiter">Weiter zählen</button></div>
   </div>
@@ -563,12 +564,12 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.14-2"></script>
-<script src="essen.js?v=2026.12.14-2"></script>
-<script src="koerper.js?v=2026.12.14-2"></script>
-<script src="verlauf.js?v=2026.12.14-2"></script>
-<script src="motivation.js?v=2026.12.14-2"></script>
-<script src="workout.js?v=2026.12.14-2"></script>
+<script src="app.js?v=2026.12.14-3"></script>
+<script src="essen.js?v=2026.12.14-3"></script>
+<script src="koerper.js?v=2026.12.14-3"></script>
+<script src="verlauf.js?v=2026.12.14-3"></script>
+<script src="motivation.js?v=2026.12.14-3"></script>
+<script src="workout.js?v=2026.12.14-3"></script>
 <script>start();</script>
 </body>
 </html>

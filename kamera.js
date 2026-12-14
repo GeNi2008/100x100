@@ -1,6 +1,6 @@
 // Kamera zählt mit: MediaPipe Pose erkennt den Körper, zaehllogik.mjs zählt, nach einer Pause wird der Satz gespeichert.
 import { FilesetResolver, PoseLandmarker } from "./mp/vision_bundle.mjs";
-import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.14-2";
+import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.14-3";
 
 const $ = s => document.querySelector(s);
 const LZ = window.LZ;
@@ -87,7 +87,7 @@ function schleife() {
       else if (LZ.geraet.ansage === "1" || (LZ.geraet.ansage === "10" && n % 10 === 0)) LZ.sag(String(n));
       countdownBis = 0; $("#k-auto").classList.remove("an");
     }
-    const text = r.hinweis || (!r.erkannt ? "Suche dich …" : r.zustand === "gebeugt" ? (uebung === "situp" ? "Oben – wieder ablegen" : "Unten – und hoch!") : "Erkannt ✓");
+    const text = r.hinweis || (!r.erkannt ? "Suche dich …" : r.zustand === "gebeugt" ? (uebung === "situp" ? "Oben – wieder ablegen" : "Unten – und hoch!") : r.ansicht === "vorne" ? "Erkannt von vorne ✓" : "Erkannt ✓");
     if (text !== status) { status = text; $("#k-status").textContent = text; if (r.hinweis && /Tiefer|Weiter|Hüfte|Po runter|Nicht gezählt/.test(r.hinweis) && t - letzteAnsage > 4000) { LZ.sag(r.hinweis.replace(/[!–]/g, ",")); letzteAnsage = t; } }
     if (r.abgelehnt) { LZ.vibrieren([30, 40, 30]); anzeigen(); }
     // Automatisch speichern, wenn ein paar Sekunden nichts mehr kommt

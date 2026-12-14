@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tafel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tafel</item>
+        <item name="android:statusBarColor">@color/tafel</item>
+        <item name="android:navigationBarColor">@color/tafel</item>
+        <item name="android:colorAccent">#F0C33C</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

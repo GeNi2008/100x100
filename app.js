@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.14-2";
+const APP_VERSION = "2026.12.14-3";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -710,6 +710,7 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["📱", "Kamera zählt jetzt auch von vorne", "Handy ca. 1 m vor den Kopf auf den Boden stellen – die App erkennt selbst, ob sie von vorne oder von der Seite filmt."],
   ["❄", "Joker für deine Serie", "Alle 7 geschafften Tage am Stück bekommst du einen Joker (höchstens 2). Fehlt mal ein Tag, rettet er automatisch deine Serie."],
   ["⭕", "Tagesringe", "Liegestütze, Trinken und Eiweiß als Ringe auf der Startseite. Alle zu: +10 XP."],
   ["✅", "Wochen-Quests", "Jeden Montag drei neue Aufgaben, je 50 XP."],

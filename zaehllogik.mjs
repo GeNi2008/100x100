@@ -9,6 +9,8 @@ export const UEBUNGEN = {
     grenzen: { streng: { beug: 90, streck: 155 }, normal: { beug: 100, streck: 150 }, locker: { beug: 110, streck: 145 } },
     // Körperlinie Schulter–Hüfte–Knöchel (oder Knie): unter dieser Grenze hängt die Hüfte durch bzw. der Po ist zu hoch
     linie: { L: [11, 23, 27, 25], R: [12, 24, 28, 26] }, linieGrenze: { streng: 165, normal: 158, locker: 150 },
+    // Von vorne: Abstand Schultern–Hände geteilt durch Schulterbreite (unten = klein); Anteil vom eigenen Oben-Wert
+    frontal: { streng: [0.42, 0.8], normal: [0.5, 0.78], locker: [0.6, 0.75] },
   },
   kniebeuge: {
     name: "Kniebeugen", gelenk: { L: [23, 25, 27], R: [24, 26, 28] }, rumpf: { L: [11, 23], R: [12, 24] },
@@ -37,7 +39,7 @@ export class RepZaehler {
     this.reset();
   }
   setStrenge(s) {
-    this.grenzen = this.u.grenzen[s] || this.u.grenzen.normal; this.streng = s === "streng";
+    this.grenzen = this.u.grenzen[s] || this.u.grenzen.normal; this.streng = s === "streng"; this.strengeName = this.u.grenzen[s] ? s : "normal";
     this.linieGrenze = this.u.linieGrenze ? (this.u.linieGrenze[s] || this.u.linieGrenze.normal) : 0;
   }
   reset() {
@@ -45,6 +47,7 @@ export class RepZaehler {
     this.letzteRep = -Infinity; this.seite = null;
     this.linieGlatt = null; this.repLinie = null; this.repHaengt = false;
     this.gemessen = 0; this.sauber = 0; this.zeiten = []; this.abgelehnt = 0;
+    this.fModus = false; this.fQ = null; this.fGlatt = null; this.fOben = null; this.fTief = null;
   }
   // lm: 33 Punkte {x, y, visibility} (0..1); seitenverhaeltnis = Breite/Höhe des Bildes; t in ms
   update(lm, t, seitenverhaeltnis = 4 / 3) {
@@ -52,10 +55,11 @@ export class RepZaehler {
     if (!lm || lm.length < 29) { r.hinweis = "Kein Körper im Bild"; return r; }
     const sicht = i => (lm[i].visibility ?? 1);
     const summe = idx => idx.reduce((s, i) => s + sicht(i), 0) / idx.length;
+    const pt = i => [lm[i].x * seitenverhaeltnis, lm[i].y];
+    if (this.u.frontal && this.vonVorne(sicht, pt, t, r)) return r;
     const g = this.u.gelenk, seite = summe(g.L) >= summe(g.R) ? "L" : "R";
     r.seite = seite;
-    if (summe(g[seite]) < 0.5) { r.hinweis = "Nicht gut zu sehen – Handy seitlich hinstellen, ganzer Körper ins Bild"; return r; }
-    const pt = i => [lm[i].x * seitenverhaeltnis, lm[i].y];
+    if (summe(g[seite]) < 0.5) { r.hinweis = "Nicht gut zu sehen – Handy seitlich oder vor dich stellen, Oberkörper ins Bild"; return r; }
     r.erkannt = true;
     let lageOk = true;
     if (this.u.rumpf && this.u.lage !== "egal") {
@@ -91,11 +95,40 @@ export class RepZaehler {
     }
 
     const { beug, streck } = this.grenzen, v = this.glatt;
-    const gestreckt = v > streck, gebeugt = v < beug;
+    this.zustandsMaschine(v > streck, v < beug, () => this.extrem < beug + 30, v, t, r);
+    return r;
+  }
+  // Ansicht von vorne (Handy vor dem Kopf): erkennt sich selbst an der Schulterbreite im Verhältnis zur Armlänge
+  vonVorne(sicht, pt, t, r) {
+    if (![11, 12, 15, 16].every(i => sicht(i) > 0.5)) { if (this.fModus && t - (this.fZuletzt || 0) < 1500) { r.hinweis = "Hände und Schultern müssen zu sehen sein"; r.ansicht = "vorne"; return true; } return false; }
+    const LS = pt(11), RS = pt(12), LW = pt(15), RW = pt(16);
+    const sb = Math.hypot(LS[0] - RS[0], LS[1] - RS[1]);
+    const arm = (Math.hypot(LS[0] - LW[0], LS[1] - LW[1]) + Math.hypot(RS[0] - RW[0], RS[1] - RW[1])) / 2;
+    if (sb < 1e-3 || arm < 1e-3) return false;
+    const q = sb / arm;
+    this.fQ = this.fQ == null ? q : this.fQ * 0.8 + q * 0.2;
+    if (!this.fModus && this.fQ > 0.42) { this.fModus = true; this.zustand = "start"; this.fGlatt = null; this.fOben = null; this.extrem = null; }
+    else if (this.fModus && this.fQ < 0.28) { this.fModus = false; this.zustand = "start"; this.glatt = null; this.extrem = null; return false; }
+    if (!this.fModus) return false;
+    this.fZuletzt = t;
+    r.erkannt = true; r.lageOk = true; r.ansicht = "vorne"; r.seite = null;
+    const h = ((LW[1] + RW[1]) / 2 - (LS[1] + RS[1]) / 2) / sb;          // > 0: Hände unter den Schultern
+    if (h < -0.3) { r.hinweis = "Hände unten aufstützen"; return true; }
+    this.fGlatt = this.fGlatt == null ? h : this.fGlatt * 0.45 + h * 0.55;
+    const v = this.fGlatt;
+    this.fOben = this.fOben == null ? v : Math.max(this.fOben * 0.9985, v);
+    r.hoehe = Math.round(v / this.fOben * 100);
+    if (this.fOben < 0.45) { r.hinweis = "Arme strecken – oben anfangen"; return true; }
+    const [tief, hoch] = this.u.frontal[this.strengeName] || this.u.frontal.normal;
+    this.zustandsMaschine(v > this.fOben * hoch, v < this.fOben * tief, () => this.extrem < this.fOben * (tief + 0.2), v, t, r, true);
+    return true;
+  }
+  zustandsMaschine(gestreckt, gebeugt, halb, v, t, r, vorne = false) {
     const zaehle = () => {
       if (t - this.letzteRep < this.minAbstandMs) return;
       const gemessen = this.u.linie && this.repLinie != null, gerade = !gemessen || this.repLinie >= this.linieGrenze;
       this.repLinie = null;
+      if (vorne) { this.anzahl++; r.gezaehlt = true; if (t - this.letzteRep < 6000) this.zeiten.push(t - this.letzteRep); this.letzteRep = t; return; }
       if (gemessen && !gerade && this.streng) { this.abgelehnt++; r.abgelehnt = true; r.hinweis = "Nicht gezählt – Körper gerade halten"; return; }
       this.anzahl++; r.gezaehlt = true;
       if (gemessen) { this.gemessen++; if (gerade) this.sauber++; else r.krumm = true; }
@@ -108,12 +141,11 @@ export class RepZaehler {
     } else if (this.zustand === "gestreckt") {
       this.extrem = this.extrem == null ? v : Math.min(this.extrem, v);
       if (gebeugt) { this.zustand = "gebeugt"; this.extrem = null; if (this.u.zaehlen === "beugen") zaehle(); }
-      else if (gestreckt) { if (this.extrem < beug + 30) r.hinweis = this.u.halbHinweis; this.extrem = null; }
+      else if (gestreckt) { if (halb()) r.hinweis = this.u.halbHinweis; this.extrem = null; }
     } else if (this.zustand === "gebeugt") {
       if (gestreckt) { this.zustand = "gestreckt"; this.extrem = null; if (this.u.zaehlen === "strecken") zaehle(); }
     }
     r.zustand = this.zustand;
-    return r;
   }
   // Kennzahlen seit einem früheren Stand (für einen gespeicherten Satz)
   stand() { return { anzahl: this.anzahl, gemessen: this.gemessen, sauber: this.sauber, zeiten: this.zeiten.length }; }

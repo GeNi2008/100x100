@@ -1,19 +1,62 @@
 "use strict";
 /* Körper: Gewicht, Maße, Schlaf und Energie, Schritte, Samsung-Health-Import, Fortschrittsfotos. */
 
-function linienChart(svg, punkte, { einheit = "", nachkomma = 1, leer = "Noch keine Werte." } = {}) {
+function linienChart(svg, punkte, { einheit = "", nachkomma = 1, leer = "Noch keine Werte.", trend = null } = {}) {
   const H = 140, W = breite(svg, H);
   if (punkte.length < 2) { svg.setAttribute("viewBox", `0 0 ${W} 28`); svg.innerHTML = (punkte.length || leer) ? `<text x="0" y="18" fill="#a9b8b1" font-size="14">${punkte.length ? "Ab dem zweiten Wert gibt es hier eine Kurve." : leer}</text>` : ""; return; }
-  const xs = punkte.map(p => zuMs(p[0])), ys = punkte.map(p => p[1]);
+  const alle = trend ? [...punkte, ...trend] : punkte;
+  const xs = alle.map(p => zuMs(p[0])), ys = alle.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), spanne = Math.max(y1 - y0, 1);
   const X = x => 8 + (W - 16) * (x - x0) / Math.max(x1 - x0, 1), Y = y => H - 22 - (H - 44) * (y - (y0 - spanne * .1)) / (spanne * 1.2);
+  const linie = (l, farbe, dicke, extra = "") => `<polyline fill="none" stroke="${farbe}" stroke-width="${dicke}" stroke-linejoin="round" ${extra} points="${l.map(p => `${X(zuMs(p[0])).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>`;
   let s = `<text x="0" y="12" fill="#6f827b" font-size="11">${zahlDe(y1, nachkomma)} ${einheit}</text><text x="0" y="${H - 26}" fill="#6f827b" font-size="11">${zahlDe(y0, nachkomma)} ${einheit}</text>`;
-  s += `<polyline fill="none" stroke="#eceee4" stroke-width="2.5" stroke-linejoin="round" points="${punkte.map(p => `${X(zuMs(p[0])).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>`;
-  const letzte = punkte[punkte.length - 1];
+  const letzte = (trend || punkte)[(trend || punkte).length - 1];
+  if (trend) {                                              // Waage blass, Trend kräftig
+    s += linie(punkte, "#6f827b", 1.2, 'stroke-dasharray="2 4"');
+    s += punkte.map(p => `<circle cx="${X(zuMs(p[0])).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3" fill="#a9b8b1"/>`).join("");
+    s += linie(trend, "#eceee4", 3);
+  } else s += linie(punkte, "#eceee4", 2.5);
   s += `<circle cx="${X(zuMs(letzte[0]))}" cy="${Y(letzte[1])}" r="5" fill="#f0c33c"/>`;
-  s += `<text x="0" y="${H - 4}" fill="#6f827b" font-size="11">${datumDe(punkte[0][0])}</text><text x="${W}" y="${H - 4}" fill="#6f827b" font-size="11" text-anchor="end">${datumDe(letzte[0])}</text>`;
+  s += `<text x="0" y="${H - 4}" fill="#6f827b" font-size="11">${datumDe(alle.reduce((m, p) => p[0] < m ? p[0] : m, alle[0][0]))}</text><text x="${W}" y="${H - 4}" fill="#6f827b" font-size="11" text-anchor="end">${datumDe(alle.reduce((m, p) => p[0] > m ? p[0] : m, alle[0][0]))}</text>`;
   svg.innerHTML = s;
 }
+
+/* ================= Trendgewicht und echter Verbrauch =================
+   Wie bei MacroFactor bzw. The Hacker's Diet: Tage zwischen zwei Wiegungen linear auffüllen, dann jeden Tag 10 % Richtung Waage glätten.
+   Der Verbrauch ergibt sich aus „gegessen“ minus „im Körper gespeichert“ (1 kg ≈ 7.700 kcal). */
+function steigung(von, bis, minSpanne) {                   // kg pro Tag, lineare Regression über alle Wiegungen im Zeitraum
+  const p = Object.entries(D.koerper).filter(([d, k]) => k.gewicht && d >= von && d <= bis).map(([d, k]) => [tageZwischen(von, d), k.gewicht]);
+  if (p.length < 3) return null;
+  const xs = p.map(q => q[0]); if (Math.max(...xs) - Math.min(...xs) < minSpanne) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / p.length, my = p.reduce((a, q) => a + q[1], 0) / p.length;
+  const sxx = p.reduce((a, q) => a + (q[0] - mx) ** 2, 0), sxy = p.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0);
+  return sxx ? sxy / sxx : null;
+}
+const trendGewicht = gemerkt("trend", () => {
+  const gew = Object.entries(D.koerper).filter(([, k]) => k.gewicht).sort(([a], [b]) => a.localeCompare(b)).map(([d, k]) => [d, k.gewicht]);
+  if (!gew.length) return null;
+  const tage = [[gew[0][0], gew[0][1]]]; let t = gew[0][1];
+  for (let i = 1; i < gew.length; i++) {
+    const [d0, w0] = gew[i - 1], [d1, w1] = gew[i], n = tageZwischen(d0, d1);
+    for (let k = 1; k <= n; k++) { t += 0.1 * (w0 + (w1 - w0) * k / n - t); tage.push([plusTage(d0, k), t]); }
+  }
+  const karte = Object.fromEntries(tage), erst = tage[0][0], letzt = tage[tage.length - 1];
+  const bei = iso => iso < erst ? null : iso > letzt[0] ? letzt[1] : karte[iso];
+  const st = steigung(plusTage(letzt[0], -27), letzt[0], 7);
+  return { tage, aktuell: letzt[1], gew, proWoche: st == null ? null : st * 7, bei };
+});
+const verbrauch = gemerkt("verbrauch", () => {
+  const bis = plusTage(heuteIso(), -1), von = plusTage(bis, -20);
+  const tage = [...Array(21)].map((_, i) => plusTage(von, i));
+  const essTage = tage.filter(t => (D.essen[t] || []).some(x => x.quelle !== "wasser") && tagesWerte(t).kcal >= 800);
+  const wieg = Object.keys(D.koerper).filter(d => D.koerper[d].gewicht && d >= von && d <= bis).sort();
+  const stand = { essTage: essTage.length, wieg: wieg.length };
+  const st = steigung(von, bis, 10);
+  if (essTage.length < 10 || st == null) return stand;
+  const zufuhr = essTage.reduce((s, t) => s + tagesWerte(t).kcal, 0) / essTage.length;
+  const kcal = Math.round((zufuhr - st * 7700) / 10) * 10;
+  return kcal >= 1200 && kcal <= 6000 ? Object.assign(stand, { kcal, zufuhr, steigung: st }) : stand;
+});
 
 const QUALITAET = ["😫", "🙁", "😐", "🙂", "😄"], ENERGIE = ["🪫", "🥱", "😐", "💪", "⚡"];
 RENDER.push(function zeichneKoerper() {
@@ -25,7 +68,9 @@ RENDER.push(function zeichneKoerper() {
   const abStart = gew.filter(g => g[0] >= D.einstellungen.start);
   const diff = abStart.length > 1 ? abStart[abStart.length - 1][1] - abStart[0][1] : null;
   $("#gewicht-diff").textContent = letztes ? `${letztes[0] === heute ? "heute" : datumDe(letztes[0])}${diff != null ? `, ${diff > 0 ? "+" : ""}${zahlDe(diff)} kg seit Start` : ""}` : "Einmal pro Woche reicht, am besten morgens.";
-  linienChart($("#gewicht-chart"), gew, { einheit: "kg", leer: "Trag dein Gewicht ein, dann siehst du hier den Verlauf." });
+  const tr = trendGewicht(D);
+  linienChart($("#gewicht-chart"), gew, { einheit: "kg", leer: "Trag dein Gewicht ein, dann siehst du hier den Verlauf.", trend: tr && gew.length >= 2 ? tr.tage : null });
+  $("#gewicht-trend").innerHTML = tr && gew.length >= 2 ? `<b style="color:var(--kreide)">Trend ${tr.aktuell.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg</b>${tr.proWoche != null ? `, ${tr.proWoche > 0 ? "+" : ""}${zahlDe(tr.proWoche, 2)} kg pro Woche` : ""}. Die helle Linie glättet Wasser- und Essensschwankungen – ein Ausreißer auf der Waage zählt kaum.` : "";
   // Maße
   const masse = Object.entries(D.koerper).filter(([, k]) => k.brust || k.bauch || k.arm).sort(([a], [b]) => a.localeCompare(b));
   const lm = masse[masse.length - 1]?.[1] || {};

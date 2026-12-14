@@ -24,6 +24,7 @@ RENDER.push(function zeichneEssen() {
   $("#kcal-balken").hidden = !e.kcalZiel;
   $("#makros").innerHTML = [["Eiweiß", w.eiweiss, e.eiweissZiel], ["Kohlenhydrate", w.kh, 0], ["Fett", w.fett, 0]]
     .map(([n, v, z]) => `<div><dt>${n}</dt><dd>${tausender(v)}<small> g${z ? ` von ${z}` : ""}</small></dd></div>`).join("");
+  zeichneVerbrauch();
   $("#trink-zahl").textContent = `${zahlDe(w.trinken / 1000, 2)} L`;
   $("#trink-rest").textContent = e.trinkZiel ? `von ${zahlDe(e.trinkZiel / 1000, 1)} L getrunken` : "getrunken";
   $("#trink-balken i").style.width = `${e.trinkZiel ? Math.min(100, w.trinken / e.trinkZiel * 100) : 0}%`;
@@ -77,6 +78,24 @@ RENDER.push(function zeichneEssen() {
 
   zeichneWoche();
 });
+
+function zeichneVerbrauch() {                                // echter Verbrauch aus Essen und Gewichtstrend (wie MacroFactor)
+  const v = verbrauch(D), e = D.einstellungen, box = $("#verbrauch");
+  if (v.kcal) {
+    const r = e.rechner || {}, plus = +(r.ziel || 0), vorschlag = Math.round((v.kcal + plus) / 10) * 10;
+    const tr = trendGewicht(D), wo = tr?.proWoche;
+    box.innerHTML = `<b>Dein echter Verbrauch: ca. ${tausender(v.kcal)} kcal am Tag.</b> Gerechnet aus ${v.essTage} Tagen Essen (Ø ${tausender(v.zufuhr)} kcal) und deinem Gewichtstrend${wo != null ? ` (${wo > 0 ? "+" : ""}${zahlDe(wo, 2)} kg pro Woche)` : ""}. Stimmt nur, wenn du an diesen Tagen alles einträgst.
+      ${Math.abs(vorschlag - (e.kcalZiel || 0)) >= 100 ? `<div class="knopfzeile"><button class="textknopf" id="verbrauch-ziel">Ziel auf ${tausender(vorschlag)} kcal setzen${plus ? ` (${plus > 0 ? "+" : ""}${plus} für dein Ziel)` : ""}</button></div>` : ""}`;
+    box.hidden = false;
+    $("#verbrauch-ziel")?.addEventListener("click", () => {
+      const alt = e.kcalZiel; aktion({ typ: "einstellungen", werte: { kcalZiel: vorschlag } });
+      toast(`Kalorienziel: ${tausender(vorschlag)} kcal`, () => aktion({ typ: "einstellungen", werte: { kcalZiel: alt } }));
+    });
+  } else if (v.essTage >= 3) {
+    box.innerHTML = `Bald rechnet die App aus, wie viel du <b>wirklich</b> verbrauchst: Dafür braucht sie in 3 Wochen mindestens 10 Tage mit Essen (jetzt ${v.essTage}) und 3 Wiegungen (jetzt ${v.wieg}).`;
+    box.hidden = false;
+  } else box.hidden = true;
+}
 
 function zeichneWoche() {
   const z = D.einstellungen.kcalZiel, tage = [...Array(7)].map((_, i) => plusTage(heuteIso(), i - 6)), werte = tage.map(t => tagesWerte(t));
@@ -202,7 +221,8 @@ function produktNormal(p) {
   const kcal = n["energy-kcal_100g"] ?? (n["energy_100g"] != null ? n["energy_100g"] / 4.184 : null);
   const menge = String(p.quantity || "");
   const fluessig = p.product_quantity_unit === "ml" || /\d\s*(ml|cl|l)\b/i.test(menge);
-  return { name: (p.product_name_de || p.product_name || p.generic_name || "").trim(), marke: String(p.brands || "").split(",")[0].trim(),
+  const marke = String(Array.isArray(p.brands) ? p.brands[0] || "" : p.brands || "").split(",")[0].replace(/^[a-z]{2}:/, "").trim();
+  return { name: String(p.product_name_de || p.product_name || p.generic_name || "").trim(), marke: marke && marke[0].toUpperCase() + marke.slice(1),
     kcal, eiweiss: n.proteins_100g ?? null, kh: n.carbohydrates_100g ?? null, fett: n.fat_100g ?? null, zucker: n.sugars_100g ?? null,
     portion: Number(p.serving_quantity) || 0, packung: Number(p.product_quantity) || 0, fluessig, menge, nutri: p.nutriscore_grade || "" };
 }
@@ -367,3 +387,88 @@ $("#ki-eintragen").onclick = () => {
   $("#d-ki").close();
   if (ids.length) toast(`${ids.length} ${ids.length === 1 ? "Eintrag" : "Einträge"} gespeichert`, () => ids.forEach(id => aktion({ typ: "loeschen", id })));
 };
+
+/* ================= Suchen: eigene Einträge und Open Food Facts ================= */
+const normal = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
+let suchTreffer = [];
+function eigeneTreffer(q) {
+  const woerter = normal(q).split(/\s+/).filter(Boolean); if (!woerter.length) return [];
+  const passt = name => { const n = normal(name); return woerter.every(w => n.includes(w)); };
+  const out = [], gesehen = new Set();
+  for (const g of D.gerichte) if (passt(g.name)) { out.push({ art: "gericht", name: g.name, info: "Mein Gericht", kcal: g.kcal, g }); gesehen.add(normal(g.name)); }
+  const tage = Object.keys(D.essen).sort().reverse();
+  for (const t of tage) for (const x of [...D.essen[t]].reverse()) {
+    const k = normal(x.name) + "|" + x.einheit;
+    if (istWasser(x) || gesehen.has(k) || !passt(x.name)) continue;
+    gesehen.add(k); out.push({ art: "eintrag", name: x.name, info: `${zahlDe(x.menge)} ${x.einheit} · zuletzt ${datumDe(t)}`, kcal: x.kcal, x });
+    if (out.length >= 8) return out;
+  }
+  for (const [code, c] of Object.entries(laden("lz_produkte", {}))) {
+    const p = c.p; if (!p?.name || gesehen.has(normal(p.name) + "|p") || !passt(p.name + " " + p.marke)) continue;
+    gesehen.add(normal(p.name) + "|p"); out.push({ art: "produkt", name: p.name, info: [p.marke, "gescannt"].filter(Boolean).join(" · "), kcal100: p.kcal, p, code });
+    if (out.length >= 8) break;
+  }
+  return out.slice(0, 8);
+}
+function zeigeTreffer(ul, liste, leer) {
+  ul.innerHTML = liste.length ? liste.map((t, i) => `<li><button data-t="${esc(ul.id)}:${i}"><span class="n">${esc(t.name)}</span>
+    <span class="k">${t.kcal != null ? `${tausender(t.kcal)} kcal` : t.kcal100 != null ? `${tausender(t.kcal100)}<small style="display:inline;font-family:var(--text);font-weight:400"> /100</small>` : "–"}</span><small>${esc(t.info || "")}</small></button></li>`).join("")
+    : (leer ? `<li class="leer">${leer}</li>` : "");
+  ul.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
+    const t = liste[+b.dataset.t.split(":")[1]]; $("#d-suche").close();
+    if (t.art === "gericht") eintragBogen({ name: t.g.name, menge: 1, einheit: "Portion", pro: { kcal: t.g.kcal, eiweiss: t.g.eiweiss, kh: t.g.kh, fett: t.g.fett }, schnell: [["½ Portion", .5], ["1 Portion", 1], ["1½", 1.5], ["2 Portionen", 2]], quelle: "gericht" });
+    else if (t.art === "eintrag") eintragBogen(vorlageAus(t.x));
+    else zeigeProdukt(t.p, t.code);
+  });
+}
+function sucheAuf() {
+  $("#su-text").value = ""; $("#su-eigen").innerHTML = ""; $("#su-off").innerHTML = ""; $("#su-status").textContent = "";
+  $("#su-eigen-titel").hidden = true; $("#su-off-titel").hidden = true;
+  oeffne("#d-suche"); setTimeout(() => $("#su-text").focus(), 60);
+}
+$("#su-text").addEventListener("input", () => {
+  const l = eigeneTreffer($("#su-text").value); $("#su-eigen-titel").hidden = !l.length; zeigeTreffer($("#su-eigen"), l);
+});
+$("#su-text").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); offSuchen(); } });
+$("#su-los").onclick = () => offSuchen();
+let sucheLaeuft = null;
+async function offSuchen() {
+  const q = $("#su-text").value.trim(); if (q.length < 2) return toast("Mindestens 2 Buchstaben");
+  if (sucheLaeuft) sucheLaeuft.abort(); const ctrl = sucheLaeuft = new AbortController();
+  $("#su-off-titel").hidden = false; $("#su-off").innerHTML = ""; $("#su-status").innerHTML = '<span class="lade"></span>Suche bei Open Food Facts …';
+  const felder = "code,product_name,product_name_de,generic_name,brands,nutriments,serving_quantity,product_quantity,product_quantity_unit,quantity,nutriscore_grade";
+  const holen = async url => {                             // mit 8 Sekunden Zeitlimit pro Versuch
+    const t = new AbortController(), uhrAb = setTimeout(() => t.abort(), 8000), weiter = () => t.abort();
+    ctrl.signal.addEventListener("abort", weiter);
+    try { const r = await fetch(url, { signal: t.signal }); if (!r.ok) throw new Error(r.status === 429 || r.status === 503 ? "limit" : "netz"); return await r.json(); }
+    catch (e) { if (ctrl.signal.aborted) throw e; throw e.name === "AbortError" ? new Error("netz") : e; }
+    finally { clearTimeout(uhrAb); ctrl.signal.removeEventListener("abort", weiter); }
+  };
+  try {
+    // Erst die neue, schnelle Suche, dann die alte; Open Food Facts ist manchmal überlastet, deshalb bis zu 4 Versuche
+    const neue = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&langs=de&page_size=24&fields=${felder}`;
+    const alte = `https://de.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&fields=${felder}`;
+    let produkte = null, fehler = null;
+    for (const [i, url] of [neue, alte, neue, alte].entries()) {
+      if (i === 2) { $("#su-status").innerHTML = '<span class="lade"></span>Open Food Facts antwortet gerade schlecht – noch ein Versuch …'; await sleep(1500); }
+      try { const j = await holen(url); produkte = i % 2 ? j.products : j.hits; if (Array.isArray(produkte)) break; produkte = null; }
+      catch (e) { if (ctrl.signal.aborted) throw e; fehler = e; }
+    }
+    if (!produkte) throw fehler || new Error("netz");
+    const liste = (produkte || []).map(p => ({ p: produktNormal(p), code: p.code })).filter(x => x.p.name && x.code)
+      .sort((a, b) => (b.p.kcal != null) - (a.p.kcal != null)).slice(0, 15)
+      .map(x => ({ art: "produkt", name: x.p.name, info: [x.p.marke, x.p.menge, x.p.kcal == null ? "ohne Nährwerte" : ""].filter(Boolean).join(" · "), kcal100: x.p.kcal, p: x.p, code: x.code }));
+    const cache = laden("lz_produkte", {});
+    for (const x of liste) cache[x.code] = { t: Date.now(), p: x.p };
+    const k = Object.keys(cache); while (k.length > 300) delete cache[k.shift()];
+    merken("lz_produkte", cache);
+    zeigeTreffer($("#su-off"), liste, "Nichts gefunden. Anders schreiben, Marke dazu, oder von Hand eintragen.");
+    $("#su-status").textContent = liste.length ? "kcal pro 100 g bzw. 100 ml. Daten: Open Food Facts (freie Datenbank)." : "";
+  } catch (e) {
+    if (ctrl.signal.aborted) return;
+    $("#su-status").textContent = navigator.onLine === false ? "Kein Internet – suchen geht nur online. Deine eigenen Einträge oben gehen trotzdem."
+      : "Open Food Facts ist gerade nicht erreichbar oder überlastet. In einer Minute nochmal – oder den Barcode scannen.";
+  } finally { if (sucheLaeuft === ctrl) sucheLaeuft = null; }
+}
+$("#btn-suche").onclick = sucheAuf;
+$("#su-zu").onclick = () => $("#d-suche").close();

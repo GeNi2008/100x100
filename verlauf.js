@@ -7,7 +7,7 @@ RENDER.push(function zeichneVerlauf() {
   const anteil = Math.min(100, (x.xp - x.von) / (x.bis - x.von) * 100);
   $("#levelkarte").innerHTML = `<div class="oben2"><span class="lv">Level ${x.level}</span><span class="rang">${x.rang}</span><span class="leise" style="margin-left:auto">${tausender(x.xp)} XP</span></div>
     <div class="balken"><i style="width:${anteil}%"></i></div>
-    <p class="leise" style="margin:6px 0 0">Noch ${tausender(x.bis - x.xp)} XP bis Level ${x.level + 1}. Punkte gibt es für jeden Liegestütz, jeden geschafften Tag (mit Serien-Bonus), weitere Übungen, Max-Tests, Essen, Trinken, Gewicht und Schlaf.</p>`;
+    <p class="leise" style="margin:6px 0 0">Noch ${tausender(x.bis - x.xp)} XP bis Level ${x.level + 1}. Punkte gibt es für jeden Liegestütz, jeden geschafften Tag (mit Serien-Bonus), geschlossene Ringe, Wochen-Quests, Abzeichen, weitere Übungen, Max-Tests, Essen, Trinken, Gewicht und Schlaf.</p>`;
 
   // Wochenbericht: die letzten 7 Tage
   const tage = [...Array(7)].map((_, i) => plusTage(heuteIso(), i - 6));
@@ -42,6 +42,7 @@ RENDER.push(function zeichneVerlauf() {
     if (iso > a.heuteIso) { cls += " zukunft"; label += "kommt noch"; }
     else if (i.geschafft) { cls += " ok"; label += `${i.summe} geschafft`; }
     else if (i.pause) { cls += " pause"; label += "Pause"; }
+    else if (a.liste[k]?.joker) { cls += " jokertag"; label += `verpasst, Joker hat die Serie gerettet (${i.summe})`; }
     else if (iso === a.heuteIso) label += `${i.summe} bisher`;
     else { cls += " weg"; label += `verpasst (${i.summe})`; }
     if (iso === a.heuteIso) cls += " heute";

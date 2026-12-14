@@ -7,6 +7,8 @@ export const UEBUNGEN = {
     name: "Liegestütze", gelenk: { L: [11, 13, 15], R: [12, 14, 16] }, rumpf: { L: [11, 23], R: [12, 24] },
     lage: "waagrecht", zaehlen: "strecken", lageHinweis: "In die Liegestütz-Position", halbHinweis: "Tiefer runter!",
     grenzen: { streng: { beug: 90, streck: 155 }, normal: { beug: 100, streck: 150 }, locker: { beug: 110, streck: 145 } },
+    // Körperlinie Schulter–Hüfte–Knöchel (oder Knie): unter dieser Grenze hängt die Hüfte durch bzw. der Po ist zu hoch
+    linie: { L: [11, 23, 27, 25], R: [12, 24, 28, 26] }, linieGrenze: { streng: 165, normal: 158, locker: 150 },
   },
   kniebeuge: {
     name: "Kniebeugen", gelenk: { L: [23, 25, 27], R: [24, 26, 28] }, rumpf: { L: [11, 23], R: [12, 24] },
@@ -34,10 +36,15 @@ export class RepZaehler {
     this.minAbstandMs = minAbstandMs;
     this.reset();
   }
-  setStrenge(s) { this.grenzen = this.u.grenzen[s] || this.u.grenzen.normal; }
+  setStrenge(s) {
+    this.grenzen = this.u.grenzen[s] || this.u.grenzen.normal; this.streng = s === "streng";
+    this.linieGrenze = this.u.linieGrenze ? (this.u.linieGrenze[s] || this.u.linieGrenze.normal) : 0;
+  }
   reset() {
     this.anzahl = 0; this.zustand = "start"; this.glatt = null; this.extrem = null;
     this.letzteRep = -Infinity; this.seite = null;
+    this.linieGlatt = null; this.repLinie = null; this.repHaengt = false;
+    this.gemessen = 0; this.sauber = 0; this.zeiten = []; this.abgelehnt = 0;
   }
   // lm: 33 Punkte {x, y, visibility} (0..1); seitenverhaeltnis = Breite/Höhe des Bildes; t in ms
   update(lm, t, seitenverhaeltnis = 4 / 3) {
@@ -67,9 +74,34 @@ export class RepZaehler {
     r.winkel = Math.round(this.glatt);
     if (!lageOk) { r.hinweis = this.u.lageHinweis; this.zustand = "start"; this.extrem = null; return r; }
 
+    // Körperlinie prüfen (nur Liegestütze): Winkel an der Hüfte zwischen Schulter und Knöchel bzw. Knie
+    if (this.u.linie) {
+      const [s, h, f, k] = this.u.linie[seite], fuss = sicht(f) > 0.4 ? f : sicht(k) > 0.4 ? k : null;
+      if (fuss != null && sicht(s) > 0.4 && sicht(h) > 0.4) {
+        const S = pt(s), H = pt(h), F = pt(fuss), lw = winkel(S, H, F);
+        if (lw != null) {
+          this.linieGlatt = this.linieGlatt == null ? lw : this.linieGlatt * 0.5 + lw * 0.5;
+          const dx = F[0] - S[0], yLinie = Math.abs(dx) > 1e-6 ? S[1] + (F[1] - S[1]) * (H[0] - S[0]) / dx : H[1];
+          const haengt = H[1] > yLinie;                           // Bild-y wächst nach unten: Hüfte unter der Linie = durchgehangen
+          r.linie = Math.round(this.linieGlatt);
+          if (this.zustand !== "start" && (this.repLinie == null || this.linieGlatt < this.repLinie)) { this.repLinie = this.linieGlatt; this.repHaengt = haengt; }
+          if (this.linieGlatt < this.linieGrenze) r.hinweis = haengt ? "Hüfte hängt – Bauch fest!" : "Po runter – Körper gerade!";
+        }
+      }
+    }
+
     const { beug, streck } = this.grenzen, v = this.glatt;
     const gestreckt = v > streck, gebeugt = v < beug;
-    const zaehle = () => { if (t - this.letzteRep >= this.minAbstandMs) { this.anzahl++; this.letzteRep = t; r.gezaehlt = true; } };
+    const zaehle = () => {
+      if (t - this.letzteRep < this.minAbstandMs) return;
+      const gemessen = this.u.linie && this.repLinie != null, gerade = !gemessen || this.repLinie >= this.linieGrenze;
+      this.repLinie = null;
+      if (gemessen && !gerade && this.streng) { this.abgelehnt++; r.abgelehnt = true; r.hinweis = "Nicht gezählt – Körper gerade halten"; return; }
+      this.anzahl++; r.gezaehlt = true;
+      if (gemessen) { this.gemessen++; if (gerade) this.sauber++; else r.krumm = true; }
+      if (t - this.letzteRep < 6000) this.zeiten.push(t - this.letzteRep);
+      this.letzteRep = t;
+    };
     // "gestreckt" ist bei allen Übungen die Ruheposition (oben beim Liegestütz, stehend, liegend beim Sit-up)
     if (this.zustand === "start") {
       if (gestreckt) this.zustand = "gestreckt"; else if (gebeugt) this.zustand = "gebeugt";
@@ -82,5 +114,12 @@ export class RepZaehler {
     }
     r.zustand = this.zustand;
     return r;
+  }
+  // Kennzahlen seit einem früheren Stand (für einen gespeicherten Satz)
+  stand() { return { anzahl: this.anzahl, gemessen: this.gemessen, sauber: this.sauber, zeiten: this.zeiten.length }; }
+  satzWerte(von) {
+    const n = this.anzahl - von.anzahl, gemessen = this.gemessen - von.gemessen, sauber = this.sauber - von.sauber;
+    const z = this.zeiten.slice(von.zeiten);
+    return { n, sauber: n > 0 && gemessen === n ? sauber : null, tempo: z.length >= 2 ? Math.round(z.reduce((s, x) => s + x, 0) / z.length / 100) / 10 : null };
   }
 }

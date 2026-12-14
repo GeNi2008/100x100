@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2026.12.14-2">
 </head>
 <body data-tab="heute">
 
@@ -23,6 +23,7 @@
   </button>
 </header>
 <div id="verbindung" role="status"></div>
+<button id="update" hidden>Neue Version da – tippen zum Laden</button>
 
 <nav role="tablist">
   <button data-tab="heute" role="tab" aria-selected="true">Training</button>
@@ -41,6 +42,7 @@
         d="M40 22 C120 2, 270 3, 330 29 C352 59, 350 194, 334 240 C300 268, 110 270, 30 250 C4 211, 2 76, 22 34 C30 24, 48 17, 70 15"/></svg>
     </div>
     <div class="zahlzeile"><span id="zahl">0</span><span id="zahlrest">von 100</span></div>
+    <p id="vergleich"></p>
     <p id="hinweis"></p>
     <button class="band" id="btn-kamera">Kamera zählt mit<small>Handy quer hinstellen, seitlich von dir – zählt und speichert selbst</small></button>
     <button class="zweit" id="btn-nase">Mit der Nase zählen<small>Handy unter dein Gesicht, bei jeder Wiederholung antippen</small></button>
@@ -53,6 +55,18 @@
         <button class="klein" id="btn-andere">Andere Zahl</button>
       </div>
     </div>
+
+    <div class="heutekarte" id="heutekarte"></div>
+
+    <div class="block">
+      <p class="block-titel">Workout: die Tagesmenge am Stück</p>
+      <div class="workouts">
+        <button id="btn-emom"><b>EMOM</b><small>jede Minute ein Satz, die App gibt den Takt vor</small></button>
+        <button id="btn-zeit"><b>Auf Zeit</b><small>so schnell wie möglich, mit Pausenregel</small></button>
+      </div>
+    </div>
+
+    <div class="block karte" id="quests"></div>
 
     <div class="variante" id="variante"></div>
     <div class="variante" id="maxtest"></div>
@@ -80,6 +94,7 @@
     <div class="kcalzeile"><span id="kcal-zahl">0</span><span id="kcal-rest">kcal heute</span></div>
     <div class="balken" id="kcal-balken"><i style="width:0"></i></div>
     <dl class="makros" id="makros"></dl>
+    <div class="hinweisbox" id="verbrauch" hidden></div>
 
     <div class="block">
       <div class="zeile2"><span class="gross" id="trink-zahl">0 L</span><span class="leise" id="trink-rest">getrunken</span></div>
@@ -95,9 +110,10 @@
       <p class="block-titel">Essen eintragen</p>
       <div class="aktionen">
         <button class="haupt" id="btn-scan">Barcode scannen<small>Packung vor die Kamera</small></button>
+        <button id="btn-suche">Suchen<small>nach Namen, z. B. „Skyr“</small></button>
         <button id="btn-ki-foto">Foto (KI)<small>Teller oder Nährwerttabelle</small></button>
         <button id="btn-ki-text">Beschreiben (KI)<small>„Döner mit allem“</small></button>
-        <button id="btn-hand">Von Hand<small>Name und kcal</small></button>
+        <button id="btn-hand" class="breit">Von Hand<small>Name und kcal</small></button>
       </div>
     </div>
 
@@ -127,6 +143,7 @@
       <div class="zeile2" style="margin-top:10px"><input id="gewicht-neu" class="kleinfeld" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="kg" aria-label="Gewicht heute">
         <button class="knopf kurz" id="gewicht-ok">Gewicht eintragen</button></div>
       <svg id="gewicht-chart" class="chart" viewBox="0 0 520 140" aria-label="Gewichtsverlauf"></svg>
+      <p class="leise klein" id="gewicht-trend"></p>
       <details class="mehr"><summary>Körpermaße</summary>
         <div class="feldgitter">
           <label>Brust (cm)<input id="m-brust" type="number" inputmode="decimal" step="0.5"></label>
@@ -174,6 +191,8 @@
   <!-- ================= VERLAUF ================= -->
   <section class="panel" id="p-tage" aria-label="Verlauf">
     <div class="levelkarte" id="levelkarte"></div>
+    <div class="block karte" id="gewohnheit"></div>
+    <div class="block" id="ringwoche"></div>
     <div class="block" id="wochenbericht"></div>
     <h2 style="margin-top:22px">100 Tage</h2>
     <div class="raster" id="raster"></div>
@@ -181,9 +200,15 @@
       <span><i style="background:var(--band);border-color:var(--band)"></i>geschafft</span>
       <span><i style="border-color:var(--rot)"></i>verpasst</span>
       <span><i style="border-color:var(--blau);border-style:dashed"></i>Pause</span>
+      <span><i style="border-color:var(--blau);background:rgba(134,185,220,.18)"></i>Joker</span>
       <span>Tag antippen zum Nachtragen</span>
     </div>
     <dl class="zahlen" id="zahlen"></dl>
+    <h3>Bestwerte</h3>
+    <dl class="zahlen bestwerte" id="bestwerte"></dl>
+    <div id="erkenntnisse"></div>
+    <div class="kopfzeile" style="margin-top:22px"><h3 style="margin:0">Abzeichen</h3><span class="leise klein" id="abzeichen-zahl"></span></div>
+    <div class="abzeichen" id="abzeichen"></div>
     <h3>Bester Satz pro Tag</h3>
     <svg id="diagramm" class="chart" viewBox="0 0 520 130" aria-label="Bester Satz pro Tag"></svg>
     <h3>Max-Tests</h3>
@@ -203,8 +228,27 @@
         <li>Du musst ganz zu sehen sein: Kopf, Arme und Füße. Gutes Licht hilft.</li>
         <li>Die App zählt, wenn der Ellbogen unten stark gebeugt und oben fast gestreckt ist. Halbe Liegestütze zählen nicht.</li>
         <li>Nach ein paar Sekunden Pause speichert sie den Satz selbst. Du kannst einfach liegen bleiben und weitermachen.</li>
+        <li>Bei Liegestützen achtet die Kamera auch auf die Körperlinie: Hängt die Hüfte durch oder ist der Po zu hoch, sagt sie Bescheid und markiert die Linie rot. Bei „streng“ zählt so ein Liegestütz gar nicht.</li>
         <li>Zählt sie zu streng oder zu locker: ⚙ → Kamera-Strenge.</li>
       </ul>
+    </section>
+    <section>
+      <h2>Joker, Ringe und Quests</h2>
+      <ul>
+        <li><b>Joker ❄:</b> Alle 7 geschafften Tage am Stück bekommst du einen, höchstens 2 auf Vorrat. Fehlt ein Tag, rettet er automatisch deine Serie. Für die 100 Tage zählt der Tag trotzdem nicht – der Joker schützt nur die Serie. Die Idee stammt vom „Streak Freeze“ bei Duolingo: Etwas Spielraum hält Leute länger dabei als eine starre Regel.</li>
+        <li><b>Tagesringe:</b> Liegestütze, Trinken und Eiweiß (oder Schritte). Die Ziele stellst du unter ⚙ ein. Alle Ringe zu bringt 10 XP.</li>
+        <li><b>Wochen-Quests:</b> Jeden Montag drei neue Aufgaben, je 50 XP, alle drei geschafft nochmal 50.</li>
+        <li><b>Gewohnheit:</b> Steigt mit jedem geschafften Tag und sinkt bei Ausfällen nur langsam. Nach etwa 66 Tagen ist sie fast voll – so lange dauert es im Schnitt, bis etwas automatisch läuft.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Workouts</h2>
+      <p><b>EMOM</b> heißt „Every Minute On the Minute“: Zu Beginn jeder Minute machst du deinen Satz, der Rest der Minute ist Pause. 10 Runden à 10 sind die 100 in 10 Minuten. Wenn du eine Runde nicht schaffst: „Runde nicht geschafft“ oder −1 tippen.</p>
+      <p><b>Auf Zeit</b>: So schnell wie möglich. Bei jeder Pause darfst du so viele Sekunden ausruhen, wie noch Wiederholungen fehlen – bei 35 übrigen also 35 Sekunden. Die Uhr läuft weiter. Gezählt wird per Tippen (Nase oder Hand).</p>
+    </section>
+    <section>
+      <h2>Tagesform</h2>
+      <p>Aus deinem Schlaf (Stunden und Qualität) und wie fit du dich fühlst. Bei schwacher Tagesform lieber kleinere Sätze und keinen Max-Test – die 100 zählen trotzdem. Das ist ein grober Richtwert, kein medizinischer Wert.</p>
     </section>
     <section>
       <h2>Ein sauberer Liegestütz</h2>
@@ -246,6 +290,8 @@
         <li>KI-Werte sind <b>Schätzungen</b>. Für Portionen auf dem Teller können sie deutlich danebenliegen – Menge im Zweifel anpassen.</li>
         <li>Trinken: Die Deutsche Gesellschaft für Ernährung nennt rund 1,5 Liter am Tag als Richtwert, bei Sport, Hitze oder körperlicher Arbeit mehr.</li>
         <li>Wer Muskeln aufbauen will, achtet vor allem auf genug Eiweiß. Den Rechner für dein Ziel findest du unter ⚙.</li>
+        <li><b>Trendgewicht:</b> Das Gewicht schwankt von Tag zu Tag um bis zu 1–2 kg (Wasser, Essen im Bauch). Die App glättet das, damit du die echte Richtung siehst.</li>
+        <li><b>Echter Verbrauch:</b> Wenn du drei Wochen lang an den meisten Tagen alles einträgst und dich ein paar Mal wiegst, rechnet die App aus, wie viel du wirklich verbrauchst: Gegessen minus das, was als Gewicht dazu oder weg ist (1 kg ≈ 7.700 kcal). Das ist oft genauer als jede Formel.</li>
       </ul>
     </section>
     <section>
@@ -289,6 +335,7 @@
     <div id="k-zahl">0<small>noch 100</small></div>
     <div id="k-status">Kamera startet …</div>
     <div id="k-info">Handy quer hinstellen, 1,5–2 m seitlich. Du musst ganz zu sehen sein.</div>
+    <div id="k-form"></div>
     <div id="k-auto"><span id="k-auto-text"></span><button id="k-weiter">Weiter zählen</button></div>
   </div>
 </div>
@@ -331,6 +378,7 @@
 <dialog id="d-feier"><div class="bogen">
   <h2 id="feier-titel"></h2>
   <p id="feier-text"></p>
+  <ul class="feierliste" id="feier-liste"></ul>
   <div class="knoepfe"><button class="knopf" id="feier-teilen">Teilen</button><button class="knopf haupt" id="feier-zu">Weiter</button></div>
 </div></dialog>
 
@@ -457,14 +505,70 @@
   <div class="knoepfe"><button class="knopf" id="df-loeschen">Löschen</button><button class="knopf haupt" id="df-zu">Schließen</button></div>
 </div></dialog>
 
+<!-- ================= WORKOUT EINSTELLEN ================= -->
+<dialog id="d-workout"><div class="bogen">
+  <h2 id="dw-titel">EMOM</h2>
+  <p class="leise" id="dw-text"></p>
+  <div id="dw-emom">
+    <p class="block-titel">Liegestütze pro Minute</p>
+    <div class="zaehlwerk klein"><button type="button" data-w="reps" data-d="-1">−1</button><span id="dw-reps">10</span><button type="button" data-w="reps" data-d="1">+1</button></div>
+    <p class="block-titel">Runden (Minuten)</p>
+    <div class="zaehlwerk klein"><button type="button" data-w="runden" data-d="-1">−1</button><span id="dw-runden">10</span><button type="button" data-w="runden" data-d="1">+1</button></div>
+  </div>
+  <div id="dw-zeit">
+    <p class="block-titel">Wie viele?</p>
+    <div class="zaehlwerk klein"><button type="button" data-w="ziel" data-d="-10">−10</button><span id="dw-ziel">100</span><button type="button" data-w="ziel" data-d="10">+10</button></div>
+  </div>
+  <p class="block-titel">Variante</p>
+  <div class="arten" id="dw-arten"></div>
+  <div class="ergebnis" id="dw-summe"></div>
+  <div class="knoepfe"><button class="knopf" id="dw-abbruch">Abbrechen</button><button class="knopf haupt" id="dw-start">Start</button></div>
+</div></dialog>
+
+<!-- ================= WORKOUT LÄUFT ================= -->
+<div id="workout" class="overlay wo" role="dialog" aria-label="Workout">
+  <div class="oben"><button id="w-stopp">Beenden</button><button id="w-minus" class="rechts" aria-label="Eins zurück">−1</button></div>
+  <div id="w-flaeche">
+    <div id="w-kopf"></div>
+    <div id="w-gross">0</div>
+    <div id="w-info"></div>
+    <div id="w-punkte" class="punkte"></div>
+  </div>
+  <div class="unten"><div class="knoepfe" id="w-knoepfe"></div></div>
+</div>
+
+<!-- ================= SUCHEN ================= -->
+<dialog id="d-suche"><div class="bogen">
+  <h2>Lebensmittel suchen</h2>
+  <div class="suchzeile"><input class="feld" id="su-text" type="search" maxlength="60" placeholder="z. B. Skyr, Haferflocken, Spezi" aria-label="Suchbegriff" enterkeyhint="search">
+    <button class="knopf haupt kurz" id="su-los">Suchen</button></div>
+  <p class="block-titel" id="su-eigen-titel" style="margin-top:12px">Aus deinen Einträgen</p>
+  <ul class="treffer" id="su-eigen"></ul>
+  <p class="block-titel" id="su-off-titel" style="margin-top:12px">Open Food Facts</p>
+  <ul class="treffer" id="su-off"></ul>
+  <p class="leise klein" id="su-status"></p>
+  <div class="knoepfe"><button class="knopf" id="su-zu">Schließen</button></div>
+</div></dialog>
+
+<!-- ================= WAS IST NEU ================= -->
+<dialog id="d-neu"><div class="bogen">
+  <h2>Neu in der App</h2>
+  <p class="leise" style="margin:0 0 6px">Ideen aus Duolingo, Apple Fitness, Hevy, MacroFactor, Oura und Loop – für deine 100 Tage.</p>
+  <ul class="neuliste" id="neu-liste"></ul>
+  <div class="knoepfe"><button class="knopf haupt" id="neu-zu">Los geht's</button></div>
+</div></dialog>
+
+<div id="erfolg" role="status" aria-live="polite"></div>
 <div id="pausenbar" role="timer" aria-live="polite"><span id="pausen-text"></span><button id="pausen-stopp">Stopp</button></div>
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js"></script>
-<script src="essen.js"></script>
-<script src="koerper.js"></script>
-<script src="verlauf.js"></script>
+<script src="app.js?v=2026.12.14-2"></script>
+<script src="essen.js?v=2026.12.14-2"></script>
+<script src="koerper.js?v=2026.12.14-2"></script>
+<script src="verlauf.js?v=2026.12.14-2"></script>
+<script src="motivation.js?v=2026.12.14-2"></script>
+<script src="workout.js?v=2026.12.14-2"></script>
 <script>start();</script>
 </body>
 </html>

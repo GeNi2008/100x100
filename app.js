@@ -26,12 +26,23 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
+const APP_VERSION = "2026.12.14-2";
+let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
+function gemerkt(name, fn) {
+  return (d, ...rest) => {
+    if (d !== D) return fn(d, ...rest);
+    const k = `${name}|${REV}|${heuteIso()}|${rest.join("|")}`;
+    if (!MEMO.has(k)) { if (MEMO.size > 300) MEMO.clear(); MEMO.set(k, fn(d, ...rest)); }
+    return MEMO.get(k);
+  };
+}
 function breite(svg, h) { const w = Math.max(240, Math.round(svg.clientWidth || svg.parentElement?.clientWidth || 520)); svg.setAttribute("viewBox", `0 0 ${w} ${h}`); return w; }                                    // Zeichenfunktionen der einzelnen Bereiche
 
 /* ================= Daten ================= */
 const ARTEN = [["normal", "Normal"], ["eng", "Eng"], ["weit", "Weit"], ["erhoeht", "Füße erhöht"],
   ["langsam", "Langsam"], ["handrelease", "Hand-Release"], ["knie", "Auf Knien"]];
 const ARTNAME = Object.fromEntries(ARTEN);
+const SATZ_FELDER = ["art", "plan", "quelle", "sauber", "tempo"];
 const VARIANTEN = {
   1: ["Langsam", "3 Sekunden runter, zügig hoch. Macht jeden Liegestütz schwerer."],
   2: ["Normal", "Saubere Technik, Ellbogen schräg nach hinten."],
@@ -81,7 +92,7 @@ function leereDaten() {
       plaene: [{ wenn: "Aufstehen", n: 20 }, { wenn: "Mittagspause", n: 20 }, { wenn: "Feierabend", n: 30 }, { wenn: "Vor dem Schlafen", n: 30 }],
       kcalZiel: 0, eiweissZiel: 0, trinkZiel: 2000, schritteZiel: 0, rechner: {},
     },
-    tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {},
+    tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {}, workouts: [],
     meta: { erstellt: new Date().toISOString(), letzteSicherung: null },
   };
 }
@@ -92,6 +103,7 @@ function ergaenzen(d) {                               // ältere Stände auf den
   d.version = 2;
   return d;
 }
+const HATTE_DATEN = localStorage.getItem("lz_daten") != null;
 let D = ergaenzen(laden("lz_daten", null) || leereDaten());
 let geraet = Object.assign({ ansage: "10", vibration: true, strenge: "normal" }, laden("lz_geraet", {}));
 let speicherVoll = false;
@@ -108,7 +120,7 @@ function wendeAn(d, a) {
     case "satz": {
       const t = tag("tage", a.datum); t.saetze = t.saetze || [];
       const s = { id: a.id, n: a.n, zeit: a.zeit };
-      for (const f of ["art", "plan", "quelle"]) if (a[f]) s[f] = a[f];
+      for (const f of SATZ_FELDER) if (a[f] != null && a[f] !== "") s[f] = a[f];
       t.saetze.push(s); t.saetze.sort((x, y) => (x.zeit || "").localeCompare(y.zeit || ""));
       break;
     }
@@ -123,6 +135,8 @@ function wendeAn(d, a) {
       break;
     }
     case "einstellungen": Object.assign(d.einstellungen, a.werte); break;
+    case "workout": d.workouts.push(a.workout); d.workouts.sort((x, y) => (x.zeit || "").localeCompare(y.zeit || "")); break;
+    case "mehrere": for (const x of a.liste) wendeAn(d, x); break;
     case "koerper": case "schlaf": {
       const alt = d[a.typ][a.datum] || {}, neu = Object.assign({}, alt, a.werte);
       for (const [k, v] of Object.entries(neu)) if (v === null || v === "") delete neu[k];
@@ -153,11 +167,16 @@ function loescheAusDaten(d, id) {                     // gibt [bereich, datum, o
   }
   let i = d.tests.findIndex(t => t.id === id); if (i >= 0) return ["test", null, d.tests.splice(i, 1)[0]];
   i = d.gerichte.findIndex(g => g.id === id); if (i >= 0) return ["gericht", null, d.gerichte.splice(i, 1)[0]];
+  i = d.workouts.findIndex(w => w.id === id); if (i >= 0) return ["workout", null, d.workouts.splice(i, 1)[0]];
   return null;
 }
+function schnappschuss() {
+  return { a: auswertung(D), xp: xpAuswertung(D), q: typeof questsJetzt === "function" ? questsJetzt().filter(q => q.fertig).map(q => q.id) : [],
+    b: typeof abzeichen === "function" ? Object.keys(abzeichen(D)) : [] };
+}
 function aktion(a) {
-  const vorher = { a: auswertung(D), xp: xpAuswertung(D) };
-  wendeAn(D, a);
+  const vorher = schnappschuss();
+  wendeAn(D, a); REV++;
   speichern();
   zeichne(vorher);
 }
@@ -173,31 +192,43 @@ function loeschenMitRueckgaengig(id, text) {
     else if (bereich === "essen") aktion({ typ: "essen", datum, eintrag: o });
     else if (bereich === "test") aktion(Object.assign({ typ: "test" }, o));
     else if (bereich === "gericht") aktion({ typ: "gericht", gericht: o });
+    else if (bereich === "workout") aktion({ typ: "workout", workout: o });
   });
 }
 
 /* ================= Auswertung Liegestütze ================= */
-function auswertung(d, heute = heuteIso()) {
+// Joker (wie der „Streak Freeze“ bei Duolingo): alle 7 geschafften Tage am Stück gibt es einen, höchstens 2 auf Vorrat.
+// Fehlt ein Tag, rettet ein Joker automatisch die Serie. Für die 100 Tage zählt der Tag trotzdem nicht.
+const JOKER_ALLE = 7, JOKER_MAX = 2;
+// Gewohnheitsstärke wie bei Loop Habit Tracker: exponentielle Glättung, Halbwertszeit 13 Tage
+const GEWOHNHEIT_M = 0.5 ** (1 / 13);
+const auswertung = gemerkt("a", auswertungRoh);
+function auswertungRoh(d, heute = heuteIso()) {
   const e = d.einstellungen, ziel = e.ziel, dauer = e.tage, start = e.start;
   const info = iso => { const t = d.tage[iso] || {}, s = t.saetze || [];
     const summe = s.reduce((x, y) => x + y.n, 0);
     return { datum: iso, summe, saetze: s, bester: s.reduce((x, y) => Math.max(x, y.n), 0), pause: !!t.pause, geschafft: summe >= ziel }; };
-  const liste = []; let lauf = 0, besteSerie = 0;
+  const liste = []; let lauf = 0, besteSerie = 0, joker = 0, jokerGenutzt = 0, gew = 0;
   for (let i = start; i <= heute; i = plusTage(i, 1)) {
     const x = info(i); x.nr = tageZwischen(start, i) + 1;
-    if (x.geschafft) { lauf++; besteSerie = Math.max(besteSerie, lauf); }
-    else if (!(x.pause || i === heute)) lauf = 0;
-    x.serieBisher = lauf; liste.push(x);
+    if (x.geschafft) {
+      lauf++; besteSerie = Math.max(besteSerie, lauf);
+      if (lauf % JOKER_ALLE === 0 && joker < JOKER_MAX) { joker++; x.jokerNeu = true; }
+    } else if (x.pause || i === heute) { /* zählt nicht gegen die Serie */ }
+    else if (joker > 0) { joker--; jokerGenutzt++; x.joker = true; }
+    else { x.abbruch = lauf > 0; lauf = 0; }
+    if (!(x.pause || (i === heute && !x.geschafft))) gew = gew * GEWOHNHEIT_M + Math.min(1, x.summe / ziel) * (1 - GEWOHNHEIT_M);
+    x.gewohnheit = gew; x.serieBisher = lauf; liste.push(x);
   }
-  let serie = 0;
-  for (let k = liste.length - 1; k >= 0; k--) { const x = liste[k];
-    if (x.geschafft) serie++; else if (x.pause || x.datum === heute) continue; else break; }
+  const serie = lauf;
   const geschafft = liste.filter(x => x.geschafft).length;
   const h = info(heute), gestern = plusTage(heute, -1), g = info(gestern);
   const alle = Object.values(d.tage).flatMap(t => (t.saetze || []).map(s => s.n));
   const rest = Math.max(0, dauer - geschafft);
   let ab = (h.geschafft || heute < start) ? plusTage(heute, 1) : heute; if (ab < start) ab = start;
+  const gx = liste.find(x => x.datum === gestern);
   return { liste, heute: h, heuteIso: heute, tagNr: tageZwischen(start, heute) + 1, start, ziel, dauer, geschafft, serie, besteSerie,
+    joker, jokerGenutzt, gesternJoker: !!gx?.joker, gewohnheit: gew,
     gesamt: alle.reduce((x, y) => x + y, 0), zielGesamt: ziel * dauer, besterSatz: Math.max(0, ...alle),
     verpasst: liste.filter(x => !x.geschafft && !x.pause && x.datum !== heute).length,
     gesternVerpasst: gestern >= start && !g.geschafft && !g.pause,
@@ -207,7 +238,8 @@ function auswertung(d, heute = heuteIso()) {
 /* ================= Level und Punkte ================= */
 const RAENGE = [[1, "Anfänger"], [5, "Durchzieher"], [10, "Maschine"], [15, "Eisern"], [20, "Legende"], [30, "Unaufhaltsam"]];
 const levelSchwelle = n => 50 * n * (n - 1);           // Level 2 ab 100 XP, Level 3 ab 300, Level 10 ab 4.500 …
-function xpAuswertung(d) {
+const xpAuswertung = gemerkt("xp", xpRoh);
+function xpRoh(d) {
   const a = auswertung(d); let xp = 0;
   for (const t of Object.values(d.tage)) xp += (t.saetze || []).reduce((s, x) => s + x.n, 0);
   for (const x of a.liste) if (x.geschafft) xp += 50 + 3 * Math.min(x.serieBisher, 10);
@@ -219,6 +251,7 @@ function xpAuswertung(d) {
     if (d.einstellungen.trinkZiel && ml >= d.einstellungen.trinkZiel) xp += 15;
   }
   xp += Object.keys(d.koerper).length * 5 + Object.keys(d.schlaf).length * 5;
+  if (d === D && typeof ringeXp === "function") xp += ringeXp() + questXp() + abzeichenXp();
   xp = Math.floor(xp);
   let level = 1; while (xp >= levelSchwelle(level + 1)) level++;
   const rang = RAENGE.filter(r => level >= r[0]).pop()[1];
@@ -265,8 +298,8 @@ RENDER.push(function zeichneTraining(vorher) {
   const a = auswertung(D), e = D.einstellungen, h = a.heute, x = xpAuswertung(D);
   const vorTag = a.tagNr < 1;
   $("#tagnr").innerHTML = vorTag ? `Start<small>${datumDe(a.start)}</small>` : `Tag ${a.tagNr}<small>von ${a.dauer}</small>`;
-  const sEl = $("#serie"); sEl.textContent = `🔥 ${a.serie}`; sEl.classList.toggle("aus", a.serie === 0);
-  sEl.title = `${a.serie} Tage am Stück geschafft (Rekord ${a.besteSerie})`;
+  const sEl = $("#serie"); sEl.innerHTML = `🔥 ${a.serie}${a.joker ? `<small class="joker">❄${a.joker}</small>` : ""}`; sEl.classList.toggle("aus", a.serie === 0);
+  sEl.title = `${a.serie} Tage am Stück geschafft (Rekord ${a.besteSerie})${a.joker ? `, ${a.joker} Joker` : ""}`;
   $("#lvl").textContent = `Lv ${x.level}`;
 
   zeichneStriche(h.summe, h.geschafft, !!vorher);
@@ -276,9 +309,19 @@ RENDER.push(function zeichneTraining(vorher) {
   if (h.geschafft && !kr.classList.contains("an")) kr.classList.toggle("still", !(vorher && !vorher.a.heute.geschafft));
   kr.classList.toggle("an", h.geschafft);
 
+  // Gegen dich selbst von gestern (wie die „Ghost“-Läufe bei Strava)
+  const gestern = plusTage(a.heuteIso, -1), uhrJetzt = jetztZeit().slice(11);
+  const gesternBis = (D.tage[gestern]?.saetze || []).filter(s => (s.zeit || "").slice(11) <= uhrJetzt).reduce((x, s) => x + s.n, 0);
+  const vg = $("#vergleich");
+  if (!vorTag && !h.geschafft && a.info(gestern).summe > 0) {
+    const d = h.summe - gesternBis;
+    vg.innerHTML = `Gestern um diese Zeit: <b>${gesternBis}</b>${d > 0 ? ` – du bist <b>${d} voraus</b>` : d < 0 ? ` – noch ${-d} bis dahin` : gesternBis ? " – genau gleich" : ""}`;
+  } else vg.textContent = "";
+
   const hw = $("#hinweis"); hw.className = "";
   if (h.pause && !h.geschafft) hw.innerHTML = "Heute ist als <b>Pause</b> markiert. Gute Besserung – die Serie läuft weiter.";
   else if (h.geschafft) hw.innerHTML = a.geschafft >= a.dauer ? "<b>Challenge geschafft.</b> 100 Tage. Respekt." : `Morgen ist Tag ${a.tagNr + 1}. Noch ${a.dauer - a.geschafft} Tage bis zum Ziel.`;
+  else if (a.gesternJoker && a.tagNr > 1) hw.innerHTML = `Gestern hat gefehlt – <b>ein Joker hat deine Serie gerettet</b> ❄. Heute einfach normal weitermachen.`;
   else if (a.gesternVerpasst && a.tagNr > 1) { hw.className = "warn"; hw.textContent = "Gestern hat gefehlt. Heute nicht zweimal hintereinander – einfach normal weitermachen."; }
   else if (e.grund) hw.innerHTML = `Dein Grund: <b>${esc(e.grund)}</b>`;
   else if (vorTag) hw.textContent = `Die Challenge startet am ${datumLang(a.start)}.`;
@@ -330,7 +373,8 @@ const uhr = s => `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`;
 function zeigeSaetze(ul, saetze, leerText) {
   if (!saetze.length) { ul.innerHTML = `<li class="leer">${leerText}</li>`; return; }
   ul.innerHTML = saetze.map(s => {
-    const was = [s.plan, s.art && s.art !== "normal" ? ARTNAME[s.art] || s.art : "", s.quelle === "kamera" ? "Kamera" : ""].filter(Boolean).join(", ");
+    const was = [s.plan, s.art && s.art !== "normal" ? ARTNAME[s.art] || s.art : "", s.quelle === "kamera" ? "Kamera" : "",
+      s.sauber != null ? `${s.sauber}/${s.n} gerade` : "", s.tempo ? `${zahlDe(s.tempo)} s/Wdh.` : ""].filter(Boolean).join(", ");
     return `<li><span class="uhr">${(s.zeit || "").slice(11, 16) || "–"}</span><span class="n">${s.n}</span><span class="was">${esc(was)}</span>
       <button class="weg" data-weg="${esc(s.id)}" aria-label="Satz mit ${s.n} löschen">×</button></li>`;
   }).join("");
@@ -350,7 +394,7 @@ function statusZeile() {
 function neuerSatz(n, extra = {}) {
   const datum = extra.datum || heuteIso();
   const a = { typ: "satz", id: neueId(), datum, n, zeit: datum === heuteIso() ? jetztZeit() : `${datum}T12:00:00` };
-  for (const f of ["art", "plan", "quelle"]) if (extra[f]) a[f] = extra[f];
+  for (const f of SATZ_FELDER) if (extra[f] != null && extra[f] !== "") a[f] = extra[f];
   aktion(a);
   if (extra.test) aktion({ typ: "test", id: neueId(), datum, n });
   vibrieren(30);
@@ -429,8 +473,14 @@ $("#btn-pause-heute").onclick = () => {
 
 /* ================= Feiern ================= */
 function feiern(vor, a, x) {
-  if (x.level > vor.xp.level) { toast(`Level ${x.level} erreicht – ${x.rang}!`); vibrieren([60, 40, 60]); }
-  if (a.besterSatz > vor.a.besterSatz && vor.a.besterSatz > 0) { setTimeout(() => toast(`Neuer Rekord: ${a.besterSatz} am Stück!`), 1200); vibrieren([40, 40, 120]); }
+  const erfolge = [];
+  if (a.besterSatz > vor.a.besterSatz && vor.a.besterSatz > 0) { erfolge.push(`🏅 Neuer Rekord: ${a.besterSatz} am Stück`); vibrieren([40, 40, 120]); }
+  if (x.level > vor.xp.level) { erfolge.push(`⬆️ Level ${x.level} – ${x.rang}`); vibrieren([60, 40, 60]); }
+  if (a.heuteIso === vor.a.heuteIso && a.joker > vor.a.joker && a.heute.jokerNeu) erfolge.push("❄ Joker verdient – rettet deine Serie, wenn mal ein Tag fehlt");
+  if (typeof questsJetzt === "function") for (const q of questsJetzt()) if (q.fertig && !vor.q.includes(q.id)) erfolge.push(`✅ Quest geschafft: ${q.titel} (+${QUEST_XP} XP)`);
+  for (const id of typeof abzeichen === "function" ? Object.keys(abzeichen(D)).filter(id => !vor.b.includes(id)) : []) {
+    const z = ABZEICHEN.find(b => b.id === id); if (z) erfolge.push(`${z.icon} Abzeichen: ${z.name} (+${ABZEICHEN_XP} XP)`);
+  }
   if (!vor.a.heute.geschafft && a.heute.geschafft && a.heuteIso === vor.a.heuteIso) {
     const w = o => ({ tage: o.geschafft, gesamt: o.gesamt, serie: o.besteSerie, satz: o.besterSatz });
     const neueMs = KATALOG.filter(m => w(vor.a)[m.art] < m.schwelle && w(a)[m.art] >= m.schwelle);
@@ -438,9 +488,21 @@ function feiern(vor, a, x) {
     let t = `🔥 ${a.serie} ${a.serie === 1 ? "Tag" : "Tage"} am Stück. ${tausender(a.gesamt)} Liegestütze insgesamt.`;
     if (neueMs.length) t += ` Neuer Meilenstein: ${neueMs.map(m => m.titel).join(", ")}. ${neueMs[neueMs.length - 1].text}`;
     $("#feier-text").textContent = t;
+    $("#feier-liste").innerHTML = erfolge.map(e => `<li>${esc(e)}</li>`).join("");
     vibrieren([80, 60, 80, 60, 200]);
     setTimeout(() => oeffne("#d-feier"), 900);
-  }
+  } else if (erfolge.length) erfolgZeigen(erfolge);
+}
+let erfolgListe = [], erfolgTimer = null;
+function erfolgZeigen(liste) {                           // Erfolge nacheinander oben einblenden, ohne die Rückgängig-Meldung zu verdrängen
+  erfolgListe.push(...liste); if (erfolgTimer) return;
+  const weiter = () => {
+    const el = $("#erfolg"), t = erfolgListe.shift();
+    if (!t) { erfolgTimer = null; el.classList.remove("an"); return; }
+    el.textContent = t; el.classList.remove("an"); void el.offsetWidth; el.classList.add("an");
+    erfolgTimer = setTimeout(weiter, 3400);
+  };
+  weiter();
 }
 $("#feier-zu").onclick = () => $("#d-feier").close();
 $("#feier-teilen").onclick = () => teilen();
@@ -497,7 +559,7 @@ window.LZ = {
 async function kameraAuf(uebung = "liegestuetz", opt = {}) {
   if (!navigator.mediaDevices?.getUserMedia) return toast("Dieser Browser kann nicht auf die Kamera zugreifen.");
   history.pushState({ overlay: 1 }, "");
-  try { const m = await import("./kamera.js"); await m.oeffne(uebung, opt); }
+  try { const m = await import(`./kamera.js?v=${APP_VERSION}`); await m.oeffne(uebung, opt); }
   catch (e) { console.error(e); toast("Kamera-Zählen konnte nicht starten."); $("#kamera").classList.remove("an"); }
 }
 $("#btn-kamera").onclick = () => kameraAuf("liegestuetz");
@@ -610,7 +672,7 @@ $("#e-restore-datei").onchange = async e => {
     const j = JSON.parse(await f.text()), d = j.daten || j;
     if (!d.einstellungen || !d.tage) throw new Error();
     if (!confirm(`Sicherung vom ${j.gesichert ? datumLang(j.gesichert.slice(0, 10)) : "unbekannt"} laden? Die Daten auf diesem Handy werden ersetzt.`)) return;
-    D = ergaenzen(d); speichern(); gezeichnet = -1; zeichne(); $("#d-einst").close(); toast("Sicherung geladen");
+    D = ergaenzen(d); REV++; speichern(); gezeichnet = -1; zeichne(); $("#d-einst").close(); toast("Sicherung geladen");
   } catch { toast("Das ist keine gültige Sicherung."); }
 };
 $("#e-csv").onclick = () => {
@@ -634,6 +696,8 @@ function obsidianText() {
     "| Fortschritt | |", "|---|---|",
     `| **Tag** | ${a.tagNr} von ${a.dauer} |`, `| **Geschafft** | ${a.geschafft} Tage |`, `| **Serie** | 🔥 ${a.serie} (Rekord ${a.besteSerie}) |`,
     `| **Gesamt** | ${tausender(a.gesamt)} von ${tausender(a.zielGesamt)} |`, `| **Bester Satz** | ${a.besterSatz || "–"} |`, `| **Level** | ${x.level} (${x.rang}, ${tausender(x.xp)} XP) |`,
+    `| **Gewohnheit** | ${Math.round(a.gewohnheit * 100)} % |`, `| **Joker** | ${a.joker} übrig, ${a.jokerGenutzt}× genutzt |`,
+    `| **Abzeichen** | ${typeof abzeichen === "function" ? ABZEICHEN.filter(z => abzeichen(D)[z.id]).map(z => `${z.icon} ${z.name}`).join(", ") || "noch keine" : "–"} |`,
     `| **Ziel erreicht** | ${a.ende ? datumLang(a.ende) : "geschafft 🏆"} |`, "",
     "Gehört zu [[100 Liegestütze]].", "", "## Tage", "| Tag | Datum | Liegestütze | Sätze | kcal | Schlaf | Gewicht |", "|---|---|---|---|---|---|---|"];
   for (const i of [...a.liste].reverse()) {
@@ -643,6 +707,34 @@ function obsidianText() {
   zeilen.push("", "---", "← [[100 Liegestütze]] · [[Übersicht]]", "");
   return zeilen.join("\n");
 }
+
+/* ================= Neue Version ================= */
+const NEUIGKEITEN = [
+  ["❄", "Joker für deine Serie", "Alle 7 geschafften Tage am Stück bekommst du einen Joker (höchstens 2). Fehlt mal ein Tag, rettet er automatisch deine Serie."],
+  ["⭕", "Tagesringe", "Liegestütze, Trinken und Eiweiß als Ringe auf der Startseite. Alle zu: +10 XP."],
+  ["✅", "Wochen-Quests", "Jeden Montag drei neue Aufgaben, je 50 XP."],
+  ["🏅", "Abzeichen", "19 Stück zum Sammeln – vom Frühaufsteher bis zur perfekten Woche."],
+  ["⏱️", "Workouts", "EMOM (jede Minute ein Satz) und „100 auf Zeit“ mit Pausenregel."],
+  ["📏", "Kamera achtet auf die Haltung", "Sagt Bescheid, wenn die Hüfte durchhängt oder der Po zu hoch ist, und misst dein Tempo."],
+  ["😴", "Tagesform", "Aus Schlaf und Energie – zeigt, ob heute ein guter Tag für den Max-Test ist."],
+  ["🔍", "Lebensmittel suchen", "Nach Namen bei Open Food Facts und in deinen eigenen Einträgen."],
+  ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst."],
+  ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt."],
+];
+function neuigkeitenZeigen() {
+  $("#neu-liste").innerHTML = NEUIGKEITEN.map(([i, t, x]) => `<li><span class="ic">${i}</span><span><b>${esc(t)}</b>${esc(x)}</span></li>`).join("");
+  oeffne("#d-neu"); merken("lz_version", APP_VERSION);
+}
+$("#neu-zu").onclick = () => $("#d-neu").close();
+let updateGeprueft = 0;
+async function updatePruefen() {                          // Neue Version auf dem Server? Dann Hinweis zum Neuladen.
+  if (Date.now() - updateGeprueft < 60000) return; updateGeprueft = Date.now();
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" }); if (!r.ok) return;
+    const j = await r.json(); $("#update").hidden = !(j.version && j.version !== APP_VERSION);
+  } catch {}
+}
+$("#update").onclick = () => location.reload();
 
 /* ================= Navigation und Start ================= */
 function tab(t) {
@@ -662,7 +754,11 @@ function start() {
   zeichne();
   let letzterTag = heuteIso();
   setInterval(() => { if (heuteIso() !== letzterTag) { letzterTag = heuteIso(); gezeichnet = -1; zeichne(); } }, 30000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { gezeichnet = -1; zeichne(); } });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { gezeichnet = -1; zeichne(); updatePruefen(); } });
+  setTimeout(updatePruefen, 4000);
+  const gesehen = laden("lz_version", null);
+  const kannteApp = HATTE_DATEN || !!navigator.serviceWorker?.controller;   // schon mal geöffnet (alter Service Worker aktiv)?
+  if (gesehen !== APP_VERSION) { if (kannteApp) setTimeout(neuigkeitenZeigen, 600); else merken("lz_version", APP_VERSION); }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   const p = new URLSearchParams(location.search).get("aktion");
   if (p === "kamera") kameraAuf("liegestuetz");

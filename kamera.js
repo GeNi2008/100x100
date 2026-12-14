@@ -1,13 +1,13 @@
 // Kamera zählt mit: MediaPipe Pose erkennt den Körper, zaehllogik.mjs zählt, nach einer Pause wird der Satz gespeichert.
 import { FilesetResolver, PoseLandmarker } from "./mp/vision_bundle.mjs";
-import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs";
+import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.14-2";
 
 const $ = s => document.querySelector(s);
 const LZ = window.LZ;
 const AUTO_MS = 6000, COUNTDOWN = 5;
 const LINIEN = [[11, 13], [13, 15], [12, 14], [14, 16], [11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
 let landmarker = null, stream = null, laeuft = false, z = null, uebung = "liegestuetz", optTest = false;
-let gespeichert = 0, countdownBis = 0, letzteZeit = -1, facing = "user", status = "", letzteAnsage = 0;
+let basis = null, gespeichert = 0, countdownBis = 0, letzteZeit = -1, facing = "user", status = "", letzteAnsage = 0;
 
 async function modell() {
   if (landmarker) return landmarker;
@@ -29,7 +29,7 @@ async function kameraStart() {
 
 export async function oeffne(welche = "liegestuetz", opt = {}) {
   uebung = welche; optTest = !!opt.test; gespeichert = 0; countdownBis = 0; letzteZeit = -1;
-  z = new RepZaehler({ uebung, strenge: LZ.geraet.strenge || "normal" });
+  z = new RepZaehler({ uebung, strenge: LZ.geraet.strenge || "normal" }); basis = z.stand();
   $("#kamera").classList.add("an");
   $("#k-titel").textContent = (optTest ? "Max-Test: " : "") + UEBUNGEN[uebung].name;
   $("#k-auto").classList.remove("an");
@@ -48,6 +48,10 @@ export async function oeffne(welche = "liegestuetz", opt = {}) {
 function satz() { return z.anzahl - gespeichert; }
 function anzeigen() {
   const n = satz();
+  if (z && uebung === "liegestuetz") {
+    const w = z.satzWerte(basis);
+    const kf = $("#k-form"); if (kf) kf.textContent = w.n > 0 && w.sauber != null ? `Körper gerade: ${w.sauber} von ${w.n}${w.tempo ? ` · ${String(w.tempo).replace(".", ",")} s pro Liegestütz` : ""}` : z.abgelehnt ? `${z.abgelehnt} nicht gezählt (Körper nicht gerade)` : "";
+  }
   if (uebung === "liegestuetz" && !optTest) {
     const rest = LZ.ziel() - LZ.heuteSumme() - n;
     $("#k-zahl").innerHTML = `${n}<small>${rest > 0 ? `noch ${rest}` : rest === 0 ? "100 voll!" : `${-rest} extra`}</small>`;
@@ -57,8 +61,9 @@ function anzeigen() {
 function speichern(schliessen) {
   const n = satz(); countdownBis = 0; $("#k-auto").classList.remove("an");
   if (n <= 0) return;
-  gespeichert = z.anzahl;
-  if (uebung === "liegestuetz") LZ.satz(n, { quelle: "kamera", test: optTest });
+  const w = z.satzWerte(basis);
+  gespeichert = z.anzahl; basis = z.stand();
+  if (uebung === "liegestuetz") LZ.satz(n, { quelle: "kamera", test: optTest, sauber: w.sauber, tempo: w.tempo });
   else LZ.uebung(uebung, n);
   if (!schliessen) { LZ.sag(`${n} gespeichert`); anzeigen(); }
   if (optTest && !schliessen) zu(false);
@@ -83,7 +88,8 @@ function schleife() {
       countdownBis = 0; $("#k-auto").classList.remove("an");
     }
     const text = r.hinweis || (!r.erkannt ? "Suche dich …" : r.zustand === "gebeugt" ? (uebung === "situp" ? "Oben – wieder ablegen" : "Unten – und hoch!") : "Erkannt ✓");
-    if (text !== status) { status = text; $("#k-status").textContent = text; if (r.hinweis && /Tiefer|Weiter/.test(r.hinweis) && t - letzteAnsage > 4000) { LZ.sag(r.hinweis.replace("!", "")); letzteAnsage = t; } }
+    if (text !== status) { status = text; $("#k-status").textContent = text; if (r.hinweis && /Tiefer|Weiter|Hüfte|Po runter|Nicht gezählt/.test(r.hinweis) && t - letzteAnsage > 4000) { LZ.sag(r.hinweis.replace(/[!–]/g, ",")); letzteAnsage = t; } }
+    if (r.abgelehnt) { LZ.vibrieren([30, 40, 30]); anzeigen(); }
     // Automatisch speichern, wenn ein paar Sekunden nichts mehr kommt
     if (satz() > 0 && t - z.letzteRep > AUTO_MS) {
       if (!countdownBis) { countdownBis = t + COUNTDOWN * 1000; $("#k-auto").classList.add("an"); }
@@ -110,6 +116,11 @@ function zeichne(lm, r, v) {
     ctx.strokeStyle = an ? (r.zustand === "gebeugt" ? "#f0c33c" : "#eceee4") : "rgba(236,238,228,.45)";
     ctx.lineWidth = an ? 7 : 4;
     const [x1, y1] = P(a), [x2, y2] = P(b); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+  if (r.linie != null && r.seite && r.linie < z.linieGrenze) {              // krumme Körperlinie rot markieren
+    const [s, h, f, k] = UEBUNGEN[uebung].linie[r.seite], fuss = (lm[f].visibility ?? 1) > .4 ? f : k;
+    ctx.strokeStyle = "#e8604a"; ctx.lineWidth = 7; ctx.beginPath();
+    const [x1, y1] = P(s), [x2, y2] = P(h), [x3, y3] = P(fuss); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
   }
   if (r.winkel != null && r.seite) {
     const [x, y] = P(UEBUNGEN[uebung].gelenk[r.seite][1]);

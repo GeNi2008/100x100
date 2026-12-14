@@ -1,0 +1,671 @@
+"use strict";
+/* 100 × 100 – Grundgerüst: Daten, Liegestütze, Zählen, Timer, Einstellungen, Sicherung.
+   Alles bleibt im Speicher dieses Handys (localStorage). */
+
+/* ================= Hilfen ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const pad = n => String(n).padStart(2, "0");
+const isoLokal = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const heuteIso = () => isoLokal(new Date());
+const TAG_MS = 86400000;
+const zuMs = iso => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+const ausMs = ms => new Date(ms).toISOString().slice(0, 10);
+const plusTage = (iso, n) => ausMs(zuMs(iso) + n * TAG_MS);
+const tageZwischen = (a, b) => Math.round((zuMs(b) - zuMs(a)) / TAG_MS);
+const tausender = n => Math.round(n).toLocaleString("de-DE");
+const zahlDe = (n, st = 1) => Number(n).toLocaleString("de-DE", { maximumFractionDigits: st });
+const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+const datumDe = iso => { const d = new Date(zuMs(iso)); return `${WT[d.getUTCDay()]}, ${d.getUTCDate()}. ${MON[d.getUTCMonth()]}`; };
+const datumLang = iso => { const d = new Date(zuMs(iso)); return `${d.getUTCDate()}. ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+const jetztZeit = () => { const j = new Date(); return `${heuteIso()}T${pad(j.getHours())}:${pad(j.getMinutes())}:${pad(j.getSeconds())}`; };
+const neueId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(",", ".")); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0; };
+function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
+function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+const RENDER = [];
+function breite(svg, h) { const w = Math.max(240, Math.round(svg.clientWidth || svg.parentElement?.clientWidth || 520)); svg.setAttribute("viewBox", `0 0 ${w} ${h}`); return w; }                                    // Zeichenfunktionen der einzelnen Bereiche
+
+/* ================= Daten ================= */
+const ARTEN = [["normal", "Normal"], ["eng", "Eng"], ["weit", "Weit"], ["erhoeht", "Füße erhöht"],
+  ["langsam", "Langsam"], ["handrelease", "Hand-Release"], ["knie", "Auf Knien"]];
+const ARTNAME = Object.fromEntries(ARTEN);
+const VARIANTEN = {
+  1: ["Langsam", "3 Sekunden runter, zügig hoch. Macht jeden Liegestütz schwerer."],
+  2: ["Normal", "Saubere Technik, Ellbogen schräg nach hinten."],
+  3: ["Eng", "Hände nah zusammen unter der Brust, mehr Trizeps."],
+  4: ["Füße erhöht", "Füße auf Stuhl oder Bett, mehr obere Brust und Schultern."],
+  5: ["Normal", "An Trainingstagen die 100 lieber früh am Tag schaffen."],
+  6: ["Hand-Release", "Unten kurz die Hände abheben, dann hoch. Ehrlicher geht kein Liegestütz."],
+  0: ["Locker", "Über den Tag verteilen, kleine Sätze."],
+};
+const EXTRA = {
+  kniebeuge: { name: "Kniebeugen", einheit: "", kamera: true, xp: 0.5 },
+  situp: { name: "Sit-ups", einheit: "", kamera: true, xp: 0.5 },
+  plank: { name: "Plank", einheit: "s", kamera: false, xp: 0.1 },
+};
+const KATALOG = [
+  ["tage", 1, "Tag 1", "Der erste Tag ist geschafft. Der schwerste Schritt."],
+  ["tage", 7, "Erste Woche", "7 Tage. Ab jetzt wird es Routine."],
+  ["tage", 14, "Zwei Wochen", "14 Tage am Ball."],
+  ["tage", 21, "21 Tage", "Die berühmten 21 Tage – aber dranbleiben, die Forschung sagt eher 66."],
+  ["tage", 30, "Ein Monat", "30 Tage. Die meisten hören hier auf. Du nicht."],
+  ["tage", 50, "Halbzeit", "50 von 100. Ab jetzt geht es bergab."],
+  ["tage", 66, "Gewohnheit", "66 Tage: so lange dauert es im Schnitt, bis etwas automatisch läuft."],
+  ["tage", 75, "Dreiviertel", "Noch 25 Tage."],
+  ["tage", 90, "Endspurt", "Die letzten 10 Tage."],
+  ["tage", 100, "100 Tage", "Challenge geschafft. 100 Tage, 100 Liegestütze."],
+  ["gesamt", 1000, "1.000", "Die ersten tausend Liegestütze."],
+  ["gesamt", 2500, "2.500", "Ein Viertel der 10.000."],
+  ["gesamt", 5000, "5.000", "Die Hälfte von 10.000."],
+  ["gesamt", 7500, "7.500", "Dreiviertel."],
+  ["gesamt", 10000, "10.000", "Zehntausend Liegestütze."],
+  ["serie", 7, "Serie 7", "Eine Woche ohne Lücke."],
+  ["serie", 30, "Serie 30", "Ein Monat ohne Lücke."],
+  ["serie", 66, "Serie 66", "66 Tage ohne Lücke."],
+  ["serie", 100, "Serie 100", "100 Tage am Stück. Perfekt."],
+  ["satz", 30, "30 am Stück", "30 Liegestütze in einem Satz."],
+  ["satz", 40, "40 am Stück", "40 Liegestütze in einem Satz."],
+  ["satz", 50, "50 am Stück", "50 Liegestütze in einem Satz."],
+  ["satz", 75, "75 am Stück", "75 Liegestütze in einem Satz."],
+  ["satz", 100, "100 am Stück", "Alle 100 in einem einzigen Satz."],
+].map(([art, schwelle, titel, text]) => ({ art, schwelle, titel, text }));
+
+function leereDaten() {
+  return {
+    version: 2,
+    einstellungen: {
+      start: heuteIso(), ziel: 100, tage: 100, grund: "",
+      plaene: [{ wenn: "Aufstehen", n: 20 }, { wenn: "Mittagspause", n: 20 }, { wenn: "Feierabend", n: 30 }, { wenn: "Vor dem Schlafen", n: 30 }],
+      kcalZiel: 0, eiweissZiel: 0, trinkZiel: 2000, schritteZiel: 0, rechner: {},
+    },
+    tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {},
+    meta: { erstellt: new Date().toISOString(), letzteSicherung: null },
+  };
+}
+function ergaenzen(d) {                               // ältere Stände auf den neuesten Aufbau bringen
+  const leer = leereDaten();
+  for (const k of Object.keys(leer)) if (d[k] == null) d[k] = leer[k];
+  for (const k of Object.keys(leer.einstellungen)) if (d.einstellungen[k] == null) d.einstellungen[k] = leer.einstellungen[k];
+  d.version = 2;
+  return d;
+}
+let D = ergaenzen(laden("lz_daten", null) || leereDaten());
+let geraet = Object.assign({ ansage: "10", vibration: true, strenge: "normal" }, laden("lz_geraet", {}));
+let speicherVoll = false;
+
+function speichern() {
+  if (!merken("lz_daten", D)) { speicherVoll = true; toast("Speichern ging nicht – Handyspeicher voll?"); }
+  if (navigator.storage?.persist && !laden("lz_persist", false)) navigator.storage.persist().then(ok => merken("lz_persist", ok)).catch(() => {});
+}
+
+/* Alle Änderungen laufen über aktion(): anwenden, speichern, neu zeichnen. */
+function wendeAn(d, a) {
+  const tag = (feld, datum) => (d[feld][datum] = d[feld][datum] || (feld === "tage" ? {} : []));
+  switch (a.typ) {
+    case "satz": {
+      const t = tag("tage", a.datum); t.saetze = t.saetze || [];
+      const s = { id: a.id, n: a.n, zeit: a.zeit };
+      for (const f of ["art", "plan", "quelle"]) if (a[f]) s[f] = a[f];
+      t.saetze.push(s); t.saetze.sort((x, y) => (x.zeit || "").localeCompare(y.zeit || ""));
+      break;
+    }
+    case "uebung": tag("uebungen", a.datum).push({ id: a.id, typ: a.uebung, n: a.n, zeit: a.zeit, quelle: a.quelle || "" }); break;
+    case "test": d.tests.push({ id: a.id, datum: a.datum, n: a.n }); d.tests.sort((x, y) => x.datum.localeCompare(y.datum)); break;
+    case "essen": tag("essen", a.datum).push(a.eintrag); tag("essen", a.datum).sort((x, y) => (x.zeit || "").localeCompare(y.zeit || "")); break;
+    case "gericht": d.gerichte = d.gerichte.filter(g => g.id !== a.gericht.id); d.gerichte.push(a.gericht); break;
+    case "loeschen": loescheAusDaten(d, a.id); break;
+    case "pause": {
+      const t = tag("tage", a.datum); t.saetze = t.saetze || [];
+      if (a.wert) t.pause = true; else { delete t.pause; if (!t.saetze.length) delete d.tage[a.datum]; }
+      break;
+    }
+    case "einstellungen": Object.assign(d.einstellungen, a.werte); break;
+    case "koerper": case "schlaf": {
+      const alt = d[a.typ][a.datum] || {}, neu = Object.assign({}, alt, a.werte);
+      for (const [k, v] of Object.entries(neu)) if (v === null || v === "") delete neu[k];
+      if (Object.keys(neu).length) d[a.typ][a.datum] = neu; else delete d[a.typ][a.datum];
+      break;
+    }
+    case "schritte": if (a.n > 0) { d.schritte[a.datum] = a.n; (d.schrittQuelle = d.schrittQuelle || {})[a.datum] = "hand"; } else delete d.schritte[a.datum]; break;
+    case "import": {                                  // Samsung Health: eigene Einträge von Hand bleiben
+      for (const [datum, h] of Object.entries(a.schlaf || {})) {
+        const alt = d.schlaf[datum] || {};
+        if (!alt.stunden || alt.quelle !== "hand") d.schlaf[datum] = Object.assign({}, alt, { stunden: h, quelle: "samsung" });
+      }
+      for (const [datum, n] of Object.entries(a.schritte || {})) if (!d.schritte[datum] || (d.schrittQuelle || {})[datum] !== "hand") {
+        d.schritte[datum] = n; (d.schrittQuelle = d.schrittQuelle || {})[datum] = "samsung";
+      }
+      break;
+    }
+  }
+}
+function loescheAusDaten(d, id) {                     // gibt [bereich, datum, objekt] zurück
+  for (const [datum, t] of Object.entries(d.tage)) {
+    const i = (t.saetze || []).findIndex(s => s.id === id);
+    if (i >= 0) { const [o] = t.saetze.splice(i, 1); if (!t.saetze.length && !t.pause) delete d.tage[datum]; return ["satz", datum, o]; }
+  }
+  for (const bereich of ["uebungen", "essen"]) for (const [datum, liste] of Object.entries(d[bereich])) {
+    const i = liste.findIndex(s => s.id === id);
+    if (i >= 0) { const [o] = liste.splice(i, 1); if (!liste.length) delete d[bereich][datum]; return [bereich, datum, o]; }
+  }
+  let i = d.tests.findIndex(t => t.id === id); if (i >= 0) return ["test", null, d.tests.splice(i, 1)[0]];
+  i = d.gerichte.findIndex(g => g.id === id); if (i >= 0) return ["gericht", null, d.gerichte.splice(i, 1)[0]];
+  return null;
+}
+function aktion(a) {
+  const vorher = { a: auswertung(D), xp: xpAuswertung(D) };
+  wendeAn(D, a);
+  speichern();
+  zeichne(vorher);
+}
+function loeschenMitRueckgaengig(id, text) {
+  const kopie = JSON.parse(JSON.stringify(D));
+  const gefunden = loescheAusDaten(kopie, id);
+  if (!gefunden) return;
+  aktion({ typ: "loeschen", id });
+  const [bereich, datum, o] = gefunden;
+  toast(text || "Gelöscht", () => {
+    if (bereich === "satz") aktion(Object.assign({ typ: "satz", datum }, o));
+    else if (bereich === "uebungen") aktion({ typ: "uebung", datum, id: o.id, uebung: o.typ, n: o.n, zeit: o.zeit, quelle: o.quelle });
+    else if (bereich === "essen") aktion({ typ: "essen", datum, eintrag: o });
+    else if (bereich === "test") aktion(Object.assign({ typ: "test" }, o));
+    else if (bereich === "gericht") aktion({ typ: "gericht", gericht: o });
+  });
+}
+
+/* ================= Auswertung Liegestütze ================= */
+function auswertung(d, heute = heuteIso()) {
+  const e = d.einstellungen, ziel = e.ziel, dauer = e.tage, start = e.start;
+  const info = iso => { const t = d.tage[iso] || {}, s = t.saetze || [];
+    const summe = s.reduce((x, y) => x + y.n, 0);
+    return { datum: iso, summe, saetze: s, bester: s.reduce((x, y) => Math.max(x, y.n), 0), pause: !!t.pause, geschafft: summe >= ziel }; };
+  const liste = []; let lauf = 0, besteSerie = 0;
+  for (let i = start; i <= heute; i = plusTage(i, 1)) {
+    const x = info(i); x.nr = tageZwischen(start, i) + 1;
+    if (x.geschafft) { lauf++; besteSerie = Math.max(besteSerie, lauf); }
+    else if (!(x.pause || i === heute)) lauf = 0;
+    x.serieBisher = lauf; liste.push(x);
+  }
+  let serie = 0;
+  for (let k = liste.length - 1; k >= 0; k--) { const x = liste[k];
+    if (x.geschafft) serie++; else if (x.pause || x.datum === heute) continue; else break; }
+  const geschafft = liste.filter(x => x.geschafft).length;
+  const h = info(heute), gestern = plusTage(heute, -1), g = info(gestern);
+  const alle = Object.values(d.tage).flatMap(t => (t.saetze || []).map(s => s.n));
+  const rest = Math.max(0, dauer - geschafft);
+  let ab = (h.geschafft || heute < start) ? plusTage(heute, 1) : heute; if (ab < start) ab = start;
+  return { liste, heute: h, heuteIso: heute, tagNr: tageZwischen(start, heute) + 1, start, ziel, dauer, geschafft, serie, besteSerie,
+    gesamt: alle.reduce((x, y) => x + y, 0), zielGesamt: ziel * dauer, besterSatz: Math.max(0, ...alle),
+    verpasst: liste.filter(x => !x.geschafft && !x.pause && x.datum !== heute).length,
+    gesternVerpasst: gestern >= start && !g.geschafft && !g.pause,
+    ende: rest ? plusTage(ab, rest - 1) : null, geplantesEnde: plusTage(start, dauer - 1), info };
+}
+
+/* ================= Level und Punkte ================= */
+const RAENGE = [[1, "Anfänger"], [5, "Durchzieher"], [10, "Maschine"], [15, "Eisern"], [20, "Legende"], [30, "Unaufhaltsam"]];
+const levelSchwelle = n => 50 * n * (n - 1);           // Level 2 ab 100 XP, Level 3 ab 300, Level 10 ab 4.500 …
+function xpAuswertung(d) {
+  const a = auswertung(d); let xp = 0;
+  for (const t of Object.values(d.tage)) xp += (t.saetze || []).reduce((s, x) => s + x.n, 0);
+  for (const x of a.liste) if (x.geschafft) xp += 50 + 3 * Math.min(x.serieBisher, 10);
+  for (const liste of Object.values(d.uebungen)) for (const u of liste) xp += u.n * (EXTRA[u.typ]?.xp || 0);
+  xp += d.tests.length * 25;
+  for (const [datum, liste] of Object.entries(d.essen)) {
+    xp += Math.min(liste.filter(e => e.art !== "trinken").length, 5) * 4;
+    const ml = liste.filter(e => e.art === "trinken").reduce((s, e) => s + (e.menge || 0), 0);
+    if (d.einstellungen.trinkZiel && ml >= d.einstellungen.trinkZiel) xp += 15;
+  }
+  xp += Object.keys(d.koerper).length * 5 + Object.keys(d.schlaf).length * 5;
+  xp = Math.floor(xp);
+  let level = 1; while (xp >= levelSchwelle(level + 1)) level++;
+  const rang = RAENGE.filter(r => level >= r[0]).pop()[1];
+  return { xp, level, rang, von: levelSchwelle(level), bis: levelSchwelle(level + 1) };
+}
+
+/* ================= Strichliste ================= */
+const STRICH = (() => {                                 // 100 Kreidestriche, leicht krumm, immer gleich
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - .5;
+  const out = [];
+  for (let g = 0; g < 20; g++) {
+    const gx = (g % 5) * 68 + 6, gy = Math.floor(g / 5) * 64 + 6;
+    for (let k = 0; k < 4; k++) {
+      const x = gx + 7 + k * 12 + r() * 2.5, y1 = gy + 3 + r() * 4, y2 = gy + 50 + r() * 4, b = r() * 4;
+      out.push(`M${x.toFixed(1)} ${y1.toFixed(1)} Q${(x + b).toFixed(1)} ${((y1 + y2) / 2).toFixed(1)} ${(x + r() * 3).toFixed(1)} ${y2.toFixed(1)}`);
+    }
+    const a = [gx + r() * 3, gy + 43 + r() * 4], z = [gx + 58 + r() * 3, gy + 10 + r() * 4];
+    out.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)} Q${((a[0] + z[0]) / 2).toFixed(1)} ${((a[1] + z[1]) / 2 + r() * 8).toFixed(1)} ${z[0].toFixed(1)} ${z[1].toFixed(1)}`);
+  }
+  return out;
+})();
+let gezeichnet = -1;
+function zeichneStriche(n, fertig, animieren) {
+  const svg = $("#striche");
+  if (n === gezeichnet && svg.dataset.fertig === String(!!fertig) && svg.firstChild) return;
+  svg.dataset.fertig = String(!!fertig);
+  const neu = animieren && gezeichnet >= 0 ? gezeichnet : n;
+  let html = `<defs><filter id="kreide" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></defs><g fill="none" stroke-linecap="round" stroke-width="4.4" filter="url(#kreide)">`;
+  const voll = Math.min(n, 100);
+  STRICH.forEach((p, i) => {
+    if (i < voll) html += `<path pathLength="1" d="${p}"${i >= neu ? ` class="s neu" style="animation-delay:${Math.min(i - neu, 40) * 26}ms"` : ' class="s"'}/>`;
+    else html += `<path class="geist" d="${p}"/>`;
+  });
+  svg.innerHTML = html + "</g>";
+  svg.classList.toggle("fertig", !!fertig);
+  gezeichnet = n;
+}
+
+/* ================= Zeichnen ================= */
+function zeichne(vorher) {
+  for (const f of RENDER) { try { f(vorher); } catch (e) { console.error(e); } }
+}
+RENDER.push(function zeichneTraining(vorher) {
+  const a = auswertung(D), e = D.einstellungen, h = a.heute, x = xpAuswertung(D);
+  const vorTag = a.tagNr < 1;
+  $("#tagnr").innerHTML = vorTag ? `Start<small>${datumDe(a.start)}</small>` : `Tag ${a.tagNr}<small>von ${a.dauer}</small>`;
+  const sEl = $("#serie"); sEl.textContent = `🔥 ${a.serie}`; sEl.classList.toggle("aus", a.serie === 0);
+  sEl.title = `${a.serie} Tage am Stück geschafft (Rekord ${a.besteSerie})`;
+  $("#lvl").textContent = `Lv ${x.level}`;
+
+  zeichneStriche(h.summe, h.geschafft, !!vorher);
+  const z = $("#zahl"); z.textContent = h.summe; z.classList.toggle("fertig", h.geschafft);
+  $("#zahlrest").textContent = h.geschafft ? (h.summe > a.ziel ? `geschafft, ${h.summe - a.ziel} extra` : "geschafft") : `von ${a.ziel}, noch ${a.ziel - h.summe}`;
+  const kr = $("#kringel");
+  if (h.geschafft && !kr.classList.contains("an")) kr.classList.toggle("still", !(vorher && !vorher.a.heute.geschafft));
+  kr.classList.toggle("an", h.geschafft);
+
+  const hw = $("#hinweis"); hw.className = "";
+  if (h.pause && !h.geschafft) hw.innerHTML = "Heute ist als <b>Pause</b> markiert. Gute Besserung – die Serie läuft weiter.";
+  else if (h.geschafft) hw.innerHTML = a.geschafft >= a.dauer ? "<b>Challenge geschafft.</b> 100 Tage. Respekt." : `Morgen ist Tag ${a.tagNr + 1}. Noch ${a.dauer - a.geschafft} Tage bis zum Ziel.`;
+  else if (a.gesternVerpasst && a.tagNr > 1) { hw.className = "warn"; hw.textContent = "Gestern hat gefehlt. Heute nicht zweimal hintereinander – einfach normal weitermachen."; }
+  else if (e.grund) hw.innerHTML = `Dein Grund: <b>${esc(e.grund)}</b>`;
+  else if (vorTag) hw.textContent = `Die Challenge startet am ${datumLang(a.start)}.`;
+  else hw.textContent = h.summe ? "Weiter so. Jeder Satz ist ein Strich." : "Noch nichts eingetragen. Der erste Satz ist der schwerste.";
+
+  $("#plaene").innerHTML = (e.plaene || []).map((p, i) => `<button class="plan${h.saetze.some(s => s.plan === p.wenn) ? " erledigt" : ""}" data-plan="${i}">
+    <span class="wenn">${esc(p.wenn)}</span><span class="n">+${p.n}</span></button>`).join("");
+  $$("#plaene [data-plan]").forEach(b => b.onclick = () => { const p = e.plaene[+b.dataset.plan]; neuerSatz(p.n, { plan: p.wenn }); });
+
+  const v = VARIANTEN[new Date().getDay()];
+  $("#variante").innerHTML = `<b>Variante heute: ${v[0]}.</b> ${v[1]}`;
+
+  // Max-Test
+  const letzter = D.tests[D.tests.length - 1], faellig = !letzter || tageZwischen(letzter.datum, heuteIso()) >= 14;
+  const zielTest = letzter ? Math.ceil(letzter.n * 1.1) : null;
+  $("#maxtest").innerHTML = `<b>Max-Test${faellig ? " fällig" : ""}.</b> ${letzter
+    ? `Letzter: ${letzter.n} am Stück (${datumDe(letzter.datum)}). Ziel beim nächsten: ${zielTest}.${faellig ? "" : ` Nächster ab ${datumDe(plusTage(letzter.datum, 14))}.`}`
+    : "Ein Satz, so viele wie sauber gehen. Daraus rechnet die App deine Satzgröße."}
+    <span style="display:flex;gap:14px;margin-top:6px"><button class="textknopf" id="test-kamera">Mit Kamera testen</button><button class="textknopf" id="test-nase">Mit Nase testen</button></span>`;
+  $("#test-kamera").onclick = () => kameraAuf("liegestuetz", { test: true });
+  $("#test-nase").onclick = () => zaehlerAuf({ test: true });
+
+  // Weitere Übungen
+  const heuteU = D.uebungen[heuteIso()] || [];
+  $("#uebungen").innerHTML = Object.entries(EXTRA).map(([k, u]) => {
+    const n = heuteU.filter(x => x.typ === k).reduce((s, x) => s + x.n, 0);
+    const anz = k === "plank" ? uhr(n) : n;
+    return `<div class="uebung"><span class="name">${u.name}<small>${k === "plank" ? "Zeit heute" : "heute"}</small></span>
+      <span class="zahl">${anz}</span>
+      <span style="display:flex;gap:6px">${u.kamera ? `<button class="gelb" data-kamera="${k}">Kamera</button><button data-plus-u="${k}">+10</button>` : `<button class="gelb" data-plank>Timer</button>`}</span></div>`;
+  }).join("");
+  $$("[data-kamera]").forEach(b => b.onclick = () => kameraAuf(b.dataset.kamera));
+  $$("[data-plus-u]").forEach(b => b.onclick = () => uebungSpeichern(b.dataset.plusU, 10, "hand"));
+  $$("[data-plank]").forEach(b => b.onclick = plankAuf);
+
+  zeigeSaetze($("#heute-saetze"), h.saetze, "Noch kein Satz. Tipp oben auf einen Plan oder lass die Kamera zählen.");
+  $("#btn-pause-heute").textContent = h.pause ? "Pause für heute aufheben" : "Heute krank oder verletzt?";
+
+  const bs = Math.max(letzter ? letzter.n : 0, a.besterSatz), satz = Math.max(5, Math.round(bs * .5));
+  $("#tipp-satz").innerHTML = bs ? `Dein bester Wert: <b>${bs}</b> am Stück. Gute Satzgröße für den Alltag: etwa <b>${satz}</b>, also rund ${Math.ceil(a.ziel / satz)} Sätze am Tag.`
+    : "Mach einen Max-Test (Training → Max-Test). Danach schlägt dir die App hier eine passende Satzgröße vor.";
+  $("#tipp-varianten").innerHTML = [1, 2, 3, 4, 5, 6, 0].map(t => `<li><b>${WT[t]}: ${VARIANTEN[t][0]}</b> – ${VARIANTEN[t][1]}</li>`).join("");
+
+  statusZeile();
+  if (vorher) feiern(vorher, a, x);
+});
+const uhr = s => `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`;
+
+function zeigeSaetze(ul, saetze, leerText) {
+  if (!saetze.length) { ul.innerHTML = `<li class="leer">${leerText}</li>`; return; }
+  ul.innerHTML = saetze.map(s => {
+    const was = [s.plan, s.art && s.art !== "normal" ? ARTNAME[s.art] || s.art : "", s.quelle === "kamera" ? "Kamera" : ""].filter(Boolean).join(", ");
+    return `<li><span class="uhr">${(s.zeit || "").slice(11, 16) || "–"}</span><span class="n">${s.n}</span><span class="was">${esc(was)}</span>
+      <button class="weg" data-weg="${esc(s.id)}" aria-label="Satz mit ${s.n} löschen">×</button></li>`;
+  }).join("");
+  ul.querySelectorAll("[data-weg]").forEach(b => b.onclick = () => { const s = saetze.find(x => x.id === b.dataset.weg); loeschenMitRueckgaengig(s.id, `Satz mit ${s.n} gelöscht`); });
+}
+
+function statusZeile() {
+  const v = $("#verbindung"), l = D.meta.letzteSicherung, hatDaten = Object.keys(D.tage).length + Object.keys(D.essen).length > 3;
+  const tage = l ? tageZwischen(l.slice(0, 10), heuteIso()) : null;
+  v.className = "";
+  if (speicherVoll) { v.className = "offline"; v.textContent = "Handyspeicher voll – bitte Sicherung machen."; }
+  else if (hatDaten && (tage == null || tage >= 7)) { v.className = "offline"; v.innerHTML = `<button class="textknopf" id="sich-hinweis" style="padding:0;color:inherit">${l ? `Letzte Sicherung vor ${tage} Tagen` : "Noch keine Sicherung"} – jetzt sichern</button>`; $("#sich-hinweis").onclick = sicherungSpeichern; }
+  else v.textContent = "";
+}
+
+/* ================= Eintragen ================= */
+function neuerSatz(n, extra = {}) {
+  const datum = extra.datum || heuteIso();
+  const a = { typ: "satz", id: neueId(), datum, n, zeit: datum === heuteIso() ? jetztZeit() : `${datum}T12:00:00` };
+  for (const f of ["art", "plan", "quelle"]) if (extra[f]) a[f] = extra[f];
+  aktion(a);
+  if (extra.test) aktion({ typ: "test", id: neueId(), datum, n });
+  vibrieren(30);
+  if (!extra.still) toast(`${n} eingetragen`, () => aktion({ typ: "loeschen", id: a.id }));
+  return a.id;
+}
+function uebungSpeichern(typ, n, quelle) {
+  const id = neueId();
+  aktion({ typ: "uebung", id, datum: heuteIso(), uebung: typ, n, zeit: jetztZeit(), quelle });
+  toast(`${EXTRA[typ].name}: ${typ === "plank" ? uhr(n) : n} eingetragen`, () => aktion({ typ: "loeschen", id }));
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-plus]"); if (b) neuerSatz(+b.dataset.plus); });
+
+let toastTimer;
+function toast(text, rueckgaengig) {
+  const t = $("#toast"), k = $("#toast-knopf");
+  $("#toast-text").textContent = text; k.hidden = !rueckgaengig;
+  k.onclick = () => { t.classList.remove("an"); rueckgaengig && rueckgaengig(); };
+  t.classList.add("an"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("an"), 4500);
+}
+function vibrieren(muster) { if (geraet.vibration && navigator.vibrate) navigator.vibrate(muster); }
+function sag(text) {
+  if (geraet.ansage === "aus" || !("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 1.15;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+let audio;
+function piep(dauer = .18, hz = 880) {
+  try { audio = audio || new AudioContext(); const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = hz; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(.25, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dauer); o.start(); o.stop(audio.currentTime + dauer); } catch {}
+}
+function oeffne(id) { const d = $(id); if (!d.open) d.showModal(); }
+
+/* ---------- Andere Zahl / Nachtragen */
+let nz = 20, nart = "normal";
+function zahlBogen(datum) {
+  nz = Math.max(5, nz); nart = "normal"; $("#d-zahl").returnValue = "";
+  $("#nzahl").textContent = nz;
+  const d = $("#nzahl-datum"); d.value = datum || heuteIso(); d.max = heuteIso();
+  $("#nzahl-titel").textContent = datum && datum !== heuteIso() ? "Satz nachtragen" : "Satz eintragen";
+  $("#arten").innerHTML = ARTEN.map(([k, n]) => `<button type="button" data-art="${k}" aria-pressed="${k === nart}">${n}</button>`).join("");
+  $$("#arten button").forEach(b => b.onclick = () => { nart = b.dataset.art; $$("#arten button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  oeffne("#d-zahl");
+}
+$$(".zaehlwerk [data-d]").forEach(b => b.onclick = () => { nz = Math.min(1000, Math.max(1, nz + +b.dataset.d)); $("#nzahl").textContent = nz; });
+$("#btn-andere").onclick = () => zahlBogen();
+$("#d-zahl").addEventListener("close", () => {
+  if ($("#d-zahl").returnValue !== "ok") return;
+  const datum = $("#nzahl-datum").value || heuteIso();
+  if (datum > heuteIso()) return toast("Für die Zukunft kann man nichts eintragen");
+  neuerSatz(nz, { art: nart, datum });
+  if ($("#d-tag").open) tagOeffnen(datum);
+});
+
+/* ---------- Tag-Ansicht */
+let offenerTag = null;
+function tagOeffnen(iso) {
+  offenerTag = iso;
+  const a = auswertung(D), x = a.info(iso);
+  $("#dt-titel").textContent = `Tag ${tageZwischen(a.start, iso) + 1}: ${datumDe(iso)}`;
+  $("#dt-text").textContent = x.geschafft ? `${x.summe} Liegestütze, geschafft.` : x.pause ? "Pause (krank oder verletzt)." : `${x.summe} von ${a.ziel}.`;
+  zeigeSaetze($("#dt-saetze"), x.saetze, "Keine Sätze an diesem Tag.");
+  $$("#dt-saetze [data-weg]").forEach(b => { const alt = b.onclick; b.onclick = () => { alt(); tagOeffnen(iso); }; });
+  $("#dt-pause").checked = x.pause;
+  oeffne("#d-tag");
+}
+$("#dt-pause").onchange = e => { aktion({ typ: "pause", datum: offenerTag, wert: e.target.checked }); tagOeffnen(offenerTag); };
+$("#dt-zu").onclick = () => $("#d-tag").close();
+$("#dt-nachtragen").onclick = () => zahlBogen(offenerTag);
+$("#btn-pause-heute").onclick = () => {
+  const h = auswertung(D).heute;
+  aktion({ typ: "pause", datum: heuteIso(), wert: !h.pause });
+  toast(h.pause ? "Pause aufgehoben" : "Heute ist Pause. Gute Besserung!");
+};
+
+/* ================= Feiern ================= */
+function feiern(vor, a, x) {
+  if (x.level > vor.xp.level) { toast(`Level ${x.level} erreicht – ${x.rang}!`); vibrieren([60, 40, 60]); }
+  if (a.besterSatz > vor.a.besterSatz && vor.a.besterSatz > 0) { setTimeout(() => toast(`Neuer Rekord: ${a.besterSatz} am Stück!`), 1200); vibrieren([40, 40, 120]); }
+  if (!vor.a.heute.geschafft && a.heute.geschafft && a.heuteIso === vor.a.heuteIso) {
+    const w = o => ({ tage: o.geschafft, gesamt: o.gesamt, serie: o.besteSerie, satz: o.besterSatz });
+    const neueMs = KATALOG.filter(m => w(vor.a)[m.art] < m.schwelle && w(a)[m.art] >= m.schwelle);
+    $("#feier-titel").textContent = `Tag ${a.tagNr} geschafft`;
+    let t = `🔥 ${a.serie} ${a.serie === 1 ? "Tag" : "Tage"} am Stück. ${tausender(a.gesamt)} Liegestütze insgesamt.`;
+    if (neueMs.length) t += ` Neuer Meilenstein: ${neueMs.map(m => m.titel).join(", ")}. ${neueMs[neueMs.length - 1].text}`;
+    $("#feier-text").textContent = t;
+    vibrieren([80, 60, 80, 60, 200]);
+    setTimeout(() => oeffne("#d-feier"), 900);
+  }
+}
+$("#feier-zu").onclick = () => $("#d-feier").close();
+$("#feier-teilen").onclick = () => teilen();
+async function teilen(text) {
+  if (!text) { const a = auswertung(D);
+    text = `Tag ${a.tagNr} von ${a.dauer}: ${a.heute.summe} Liegestütze${a.heute.geschafft ? " ✅" : ""}\n🔥 ${a.serie} Tage am Stück, ${tausender(a.gesamt)} insgesamt. #100x100`; }
+  try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast("Text kopiert"); } } catch {}
+}
+
+/* ================= Zählen mit der Nase ================= */
+let zn = 0, zletzt = 0, wakeLock = null, zbasis = 0, zTest = false;
+async function wachHalten(an) {
+  try { if (an && !wakeLock) wakeLock = await navigator.wakeLock?.request("screen"); else if (!an && wakeLock) { await wakeLock.release(); wakeLock = null; } } catch {}
+}
+function zaehlerAuf(opt = {}) {
+  zTest = !!opt.test; zbasis = auswertung(D).heute.summe; zn = laden("lz_laufend", 0) || 0;
+  zAnzeigen(); $("#zaehler").classList.add("an"); wachHalten(true);
+  history.pushState({ overlay: 1 }, "");
+}
+function zaehlerZu(speichern) {
+  if (speichern && zn > 0) neuerSatz(zn, { test: zTest, art: zTest ? "normal" : undefined });
+  zn = 0; merken("lz_laufend", 0);
+  $("#zaehler").classList.remove("an"); wachHalten(false);
+  if (history.state?.overlay) history.back();
+}
+function zAnzeigen() {
+  $("#zgross").textContent = zn;
+  const rest = auswertung(D).ziel - zbasis - zn;
+  $("#zinfo").textContent = zTest ? "Max-Test: so viele wie sauber gehen" : zn === 0 ? "Los geht's" : rest > 0 ? `noch ${rest} für heute` : rest === 0 ? "Das sind die 100 für heute!" : `${-rest} extra`;
+  $("#z-speichern").textContent = zn ? `Speichern (${zn})` : "Speichern";
+}
+$("#tippflaeche").addEventListener("pointerdown", e => {
+  if (!e.isPrimary) return;
+  const t = performance.now(); if (t - zletzt < 380) return; zletzt = t;
+  zn++; merken("lz_laufend", zn); zAnzeigen();
+  const ring = $("#zring"); ring.classList.remove("puls"); void ring.offsetWidth; ring.classList.add("puls");
+  vibrieren(zn % 10 === 0 ? 120 : 25);
+  const gesamt = zbasis + zn, ziel = auswertung(D).ziel;
+  if (!zTest && gesamt === ziel && zbasis < ziel) sag(`${zn}. Das sind die ${ziel} für heute!`);
+  else if (geraet.ansage === "1" || (geraet.ansage === "10" && zn % 10 === 0)) sag(String(zn));
+});
+$("#zaehler").addEventListener("contextmenu", e => e.preventDefault());
+$("#z-minus").onclick = () => { zn = Math.max(0, zn - 1); merken("lz_laufend", zn); zAnzeigen(); };
+$("#z-abbrechen").onclick = () => { if (zn && !confirm(`${zn} Liegestütze verwerfen?`)) return; zaehlerZu(false); };
+$("#z-speichern").onclick = () => zaehlerZu(true);
+$("#btn-nase").onclick = () => zaehlerAuf();
+
+/* ================= Kamera zählt mit (lädt die Erkennung erst bei Bedarf) ================= */
+window.LZ = {
+  satz: (n, extra) => neuerSatz(n, extra), uebung: (typ, n) => uebungSpeichern(typ, n, "kamera"),
+  heuteSumme: () => auswertung(D).heute.summe, ziel: () => D.einstellungen.ziel,
+  get geraet() { return geraet; }, sag, vibrieren, toast, wachHalten, piep,
+};
+async function kameraAuf(uebung = "liegestuetz", opt = {}) {
+  if (!navigator.mediaDevices?.getUserMedia) return toast("Dieser Browser kann nicht auf die Kamera zugreifen.");
+  history.pushState({ overlay: 1 }, "");
+  try { const m = await import("./kamera.js"); await m.oeffne(uebung, opt); }
+  catch (e) { console.error(e); toast("Kamera-Zählen konnte nicht starten."); $("#kamera").classList.remove("an"); }
+}
+$("#btn-kamera").onclick = () => kameraAuf("liegestuetz");
+window.addEventListener("popstate", () => {
+  if ($("#zaehler").classList.contains("an")) zaehlerZu(true);
+  if ($("#kamera").classList.contains("an")) $("#k-fertig").click();
+  if ($("#scanner").classList.contains("an")) $("#s-zu").click();
+});
+
+/* ================= Pausen-Timer und Plank ================= */
+let pausenEnde = 0, pausenTimer = null;
+function pauseStart(sek) {
+  pausenEnde = Date.now() + sek * 1000; clearInterval(pausenTimer); $("#pausenbar").classList.add("an");
+  const tick = () => {
+    const rest = Math.max(0, Math.round((pausenEnde - Date.now()) / 1000));
+    $("#pausen-text").textContent = `Pause ${uhr(rest)}`;
+    if (rest === 3 || rest === 2 || rest === 1) piep(.08, 660);
+    if (rest <= 0) { clearInterval(pausenTimer); piep(.4, 990); vibrieren([200, 100, 200]); sag("Pause vorbei. Nächster Satz!"); $("#pausen-text").textContent = "Los geht's!"; setTimeout(() => $("#pausenbar").classList.remove("an"), 4000); }
+  };
+  tick(); pausenTimer = setInterval(tick, 1000);
+}
+$$("#pausen [data-pause]").forEach(b => b.onclick = () => pauseStart(+b.dataset.pause));
+$("#pausen-stopp").onclick = () => { clearInterval(pausenTimer); $("#pausenbar").classList.remove("an"); };
+
+let plankStart = 0, plankTimer = null;
+function plankAuf() { plankStart = 0; $("#plank-zeit").textContent = "0:00"; $("#plank-los").textContent = "Start"; oeffne("#d-plank"); }
+$("#plank-los").onclick = () => {
+  if (!plankStart) {
+    plankStart = Date.now() + 3000; $("#plank-los").textContent = "Fertig"; wachHalten(true); sag("Drei. Zwei. Eins.");
+    plankTimer = setInterval(() => {
+      const s = (Date.now() - plankStart) / 1000;
+      $("#plank-zeit").textContent = s < 0 ? `${Math.ceil(-s)}` : uhr(Math.floor(s));
+      if (s >= 0 && Math.floor(s) > 0 && Math.floor(s) % 30 === 0 && Math.floor(s * 10) % 10 === 0) sag(`${Math.floor(s)} Sekunden`);
+    }, 100);
+  } else {
+    clearInterval(plankTimer); wachHalten(false);
+    const s = Math.max(0, Math.round((Date.now() - plankStart) / 1000)); plankStart = 0;
+    $("#d-plank").close(); if (s >= 5) uebungSpeichern("plank", s, "timer");
+  }
+};
+$("#plank-zu").onclick = () => { clearInterval(plankTimer); plankStart = 0; wachHalten(false); $("#d-plank").close(); };
+
+/* ================= Einstellungen ================= */
+function planZeile(p = { wenn: "", n: 20 }) {
+  const z = document.createElement("div"); z.className = "planzeile";
+  z.innerHTML = `<input class="p-wenn" maxlength="40" placeholder="Wenn …" value="${esc(p.wenn)}" aria-label="Wenn">
+    <input class="p-n" type="number" min="1" max="1000" inputmode="numeric" value="${p.n}" aria-label="Anzahl">
+    <button class="icon-btn" aria-label="Plan entfernen">×</button>`;
+  z.querySelector("button").onclick = () => z.remove();
+  $("#e-plaene").appendChild(z);
+}
+$("#e-plan-neu").onclick = () => planZeile();
+$("#btn-einst").onclick = () => {
+  const e = D.einstellungen, r = e.rechner || {};
+  $("#e-start").value = e.start; $("#e-ziel").value = e.ziel; $("#e-tage").value = e.tage; $("#e-grund").value = e.grund || "";
+  $("#e-plaene").innerHTML = ""; (e.plaene || []).forEach(planZeile);
+  $("#e-ansage").value = geraet.ansage; $("#e-vibration").checked = geraet.vibration; $("#e-strenge").value = geraet.strenge;
+  $("#e-kcal").value = e.kcalZiel || ""; $("#e-eiweiss").value = e.eiweissZiel || ""; $("#e-trinken").value = e.trinkZiel || ""; $("#e-schritte").value = e.schritteZiel || "";
+  const letztesGewicht = Object.entries(D.koerper).filter(([, k]) => k.gewicht).sort().pop();
+  $("#r-gewicht").value = letztesGewicht ? letztesGewicht[1].gewicht : (r.gewicht || ""); $("#r-groesse").value = r.groesse || ""; $("#r-alter").value = r.alter || "";
+  $("#r-geschlecht").value = r.geschlecht || "m"; $("#r-aktiv").value = r.aktiv || "1.725"; $("#r-ziel").value = r.ziel || "0"; $("#r-ergebnis").textContent = "";
+  $("#e-ki-status").textContent = laden("lz_gemini_key", "") ? "Gemini-Schlüssel ist eingetragen." : "Noch kein Schlüssel – Foto und Beschreiben brauchen einen.";
+  $("#e-sicherung").textContent = D.meta.letzteSicherung ? `Letzte Sicherung: ${datumLang(D.meta.letzteSicherung.slice(0, 10))}` : "Noch keine Sicherung gemacht.";
+  oeffne("#d-einst");
+};
+$("#r-rechnen").onclick = () => {
+  const g = zahl($("#r-gewicht").value, 0, 300), h = zahl($("#r-groesse").value, 0, 250), al = zahl($("#r-alter").value, 0, 120);
+  if (!g || !h || !al) return toast("Gewicht, Größe und Alter eintragen");
+  const grund = 10 * g + 6.25 * h - 5 * al + ($("#r-geschlecht").value === "m" ? 5 : -161);
+  const kcal = Math.round((grund * +$("#r-aktiv").value + +$("#r-ziel").value) / 10) * 10, eiweiss = Math.round(g * 1.6);
+  $("#e-kcal").value = kcal; $("#e-eiweiss").value = eiweiss;
+  $("#r-ergebnis").innerHTML = `${tausender(kcal)} kcal <small>und ${eiweiss} g Eiweiß am Tag (1,6 g pro kg)</small>`;
+};
+$("#e-abbruch").onclick = () => $("#d-einst").close();
+$("#e-speichern").onclick = () => {
+  const ganz = (id, min, max, std) => { const v = parseInt($(id).value, 10); return v >= min && v <= max ? v : std; };
+  const e = D.einstellungen;
+  const plaene = $$(".planzeile").map(z => ({ wenn: z.querySelector(".p-wenn").value.trim(), n: parseInt(z.querySelector(".p-n").value, 10) }))
+    .filter(p => p.wenn && p.n >= 1 && p.n <= 1000);
+  aktion({ typ: "einstellungen", werte: {
+    start: $("#e-start").value || e.start, ziel: ganz("#e-ziel", 1, 1000, e.ziel), tage: ganz("#e-tage", 1, 1000, e.tage),
+    grund: $("#e-grund").value.trim().slice(0, 200), plaene,
+    kcalZiel: ganz("#e-kcal", 0, 10000, 0), eiweissZiel: ganz("#e-eiweiss", 0, 500, 0), trinkZiel: ganz("#e-trinken", 0, 8000, 0), schritteZiel: ganz("#e-schritte", 0, 100000, 0),
+    rechner: { gewicht: $("#r-gewicht").value, groesse: $("#r-groesse").value, alter: $("#r-alter").value, geschlecht: $("#r-geschlecht").value, aktiv: $("#r-aktiv").value, ziel: $("#r-ziel").value },
+  } });
+  geraet = { ansage: $("#e-ansage").value, vibration: $("#e-vibration").checked, strenge: $("#e-strenge").value }; merken("lz_geraet", geraet);
+  $("#d-einst").close(); toast("Gespeichert");
+};
+$("#e-ki").onclick = () => { $("#d-einst").close(); kiSchluesselBogen(); };
+
+/* ================= Sicherung und Export ================= */
+function datei(inhalt, name, typ) {
+  const blob = new Blob([inhalt], { type: typ }), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  return blob;
+}
+async function sicherungSpeichern() {
+  D.meta.letzteSicherung = new Date().toISOString(); speichern();
+  const inhalt = JSON.stringify({ app: "100x100", gesichert: D.meta.letzteSicherung, daten: D }), name = `100x100-Sicherung-${heuteIso()}.json`;
+  const f = new File([inhalt], name, { type: "application/json" });
+  try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); toast("Sicherung geteilt"); zeichne(); return; } } catch (e) { if (e.name === "AbortError") return; }
+  datei(inhalt, name, "application/json"); toast("Sicherung gespeichert (Downloads)"); zeichne();
+}
+$("#e-backup").onclick = sicherungSpeichern;
+$("#e-restore").onclick = () => $("#e-restore-datei").click();
+$("#e-restore-datei").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()), d = j.daten || j;
+    if (!d.einstellungen || !d.tage) throw new Error();
+    if (!confirm(`Sicherung vom ${j.gesichert ? datumLang(j.gesichert.slice(0, 10)) : "unbekannt"} laden? Die Daten auf diesem Handy werden ersetzt.`)) return;
+    D = ergaenzen(d); speichern(); gezeichnet = -1; zeichne(); $("#d-einst").close(); toast("Sicherung geladen");
+  } catch { toast("Das ist keine gültige Sicherung."); }
+};
+$("#e-csv").onclick = () => {
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const zeilen = [["Datum", "Uhrzeit", "Bereich", "Was", "Menge", "Einheit", "kcal", "Eiweiß", "KH", "Fett", "Info"]];
+  for (const [d, t] of Object.entries(D.tage)) for (const s of t.saetze || []) zeilen.push([d, (s.zeit || "").slice(11, 16), "Liegestütze", ARTNAME[s.art] || "Normal", s.n, "", "", "", "", "", [s.plan, s.quelle].filter(Boolean).join(" ")]);
+  for (const [d, l] of Object.entries(D.uebungen)) for (const u of l) zeilen.push([d, (u.zeit || "").slice(11, 16), "Übung", EXTRA[u.typ]?.name || u.typ, u.n, u.typ === "plank" ? "s" : "", "", "", "", "", u.quelle]);
+  for (const t of D.tests) zeilen.push([t.datum, "", "Max-Test", "Liegestütze", t.n, "", "", "", "", "", ""]);
+  for (const [d, l] of Object.entries(D.essen)) for (const x of l) zeilen.push([d, (x.zeit || "").slice(11, 16), x.art === "trinken" ? "Trinken" : "Essen", x.name, x.menge, x.einheit, x.kcal, x.eiweiss, x.kh, x.fett, x.mahlzeit || ""]);
+  for (const [d, k] of Object.entries(D.koerper)) zeilen.push([d, "", "Körper", "Gewicht", k.gewicht ?? "", "kg", "", "", "", "", ["brust", "bauch", "arm"].filter(m => k[m]).map(m => `${m} ${k[m]} cm`).join(", ")]);
+  for (const [d, s] of Object.entries(D.schlaf)) zeilen.push([d, "", "Schlaf", "Schlaf", s.stunden ?? "", "h", "", "", "", "", `Qualität ${s.qualitaet ?? "-"}, Energie ${s.energie ?? "-"}`]);
+  for (const [d, n] of Object.entries(D.schritte)) zeilen.push([d, "", "Schritte", "Schritte", n, "", "", "", "", "", ""]);
+  zeilen.sort((a, b) => (a[0] === "Datum" ? -1 : b[0] === "Datum" ? 1 : (a[0] + a[1]).localeCompare(b[0] + b[1])));
+  datei("﻿" + zeilen.map(z => z.map(q).join(";")).join("\r\n"), `100x100-${heuteIso()}.csv`, "text/csv"); toast("Tabelle gespeichert (Downloads)");
+};
+$("#e-md").onclick = () => { datei(obsidianText(), "Fortschritt (100 Liegestütze).md", "text/markdown"); toast("Notiz gespeichert – in den Vault-Ordner Projekte/100 Liegestütze legen"); };
+function obsidianText() {
+  const a = auswertung(D), x = xpAuswertung(D);
+  const zeilen = ["---", "tags: [projekt, sport, liegestütze, automatisch]", `aktualisiert: ${heuteIso()}`, "---", "# 📈 Fortschritt (100 Liegestütze)", "",
+    "> [!info] Aus der 100×100-App exportiert. Beim nächsten Export einfach ersetzen.", "",
+    "| Fortschritt | |", "|---|---|",
+    `| **Tag** | ${a.tagNr} von ${a.dauer} |`, `| **Geschafft** | ${a.geschafft} Tage |`, `| **Serie** | 🔥 ${a.serie} (Rekord ${a.besteSerie}) |`,
+    `| **Gesamt** | ${tausender(a.gesamt)} von ${tausender(a.zielGesamt)} |`, `| **Bester Satz** | ${a.besterSatz || "–"} |`, `| **Level** | ${x.level} (${x.rang}, ${tausender(x.xp)} XP) |`,
+    `| **Ziel erreicht** | ${a.ende ? datumLang(a.ende) : "geschafft 🏆"} |`, "",
+    "Gehört zu [[100 Liegestütze]].", "", "## Tage", "| Tag | Datum | Liegestütze | Sätze | kcal | Schlaf | Gewicht |", "|---|---|---|---|---|---|---|"];
+  for (const i of [...a.liste].reverse()) {
+    const kcal = (D.essen[i.datum] || []).reduce((s, e) => s + (e.kcal || 0), 0);
+    zeilen.push(`| ${i.nr} | ${datumDe(i.datum)} | ${i.summe}${i.geschafft ? " ✅" : i.pause ? " ⏸️" : ""} | ${i.saetze.length} | ${kcal ? tausender(kcal) : ""} | ${D.schlaf[i.datum]?.stunden ? zahlDe(D.schlaf[i.datum].stunden) + " h" : ""} | ${D.koerper[i.datum]?.gewicht ? zahlDe(D.koerper[i.datum].gewicht) + " kg" : ""} |`);
+  }
+  zeilen.push("", "---", "← [[100 Liegestütze]] · [[Übersicht]]", "");
+  return zeilen.join("\n");
+}
+
+/* ================= Navigation und Start ================= */
+function tab(t) {
+  document.body.dataset.tab = t;
+  $$("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+  zeichne();
+  if (location.hash !== "#" + t) history.replaceState(history.state, "", "#" + t);
+  window.scrollTo(0, 0);
+}
+$$("nav button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+$("#lvl").onclick = () => tab("tage");
+let groesseTimer;
+window.addEventListener("resize", () => { clearTimeout(groesseTimer); groesseTimer = setTimeout(() => zeichne(), 250); });
+function start() {
+  const h = location.hash.slice(1);
+  if (["essen", "koerper", "tage", "tipps"].includes(h)) tab(h);
+  zeichne();
+  let letzterTag = heuteIso();
+  setInterval(() => { if (heuteIso() !== letzterTag) { letzterTag = heuteIso(); gezeichnet = -1; zeichne(); } }, 30000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { gezeichnet = -1; zeichne(); } });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  const p = new URLSearchParams(location.search).get("aktion");
+  if (p === "kamera") kameraAuf("liegestuetz");
+  if (p === "nase") zaehlerAuf();
+  if (p === "scan") setTimeout(() => window.scannerAuf?.(), 300);
+}

@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "100 × 100",
+  "short_name": "100×100",
+  "description": "100 Tage, jeden Tag 100 Liegestütze – zählt mit der Kamera, dazu Essen, Trinken, Schlaf und Gewicht",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1f2e2b",
+  "theme_color": "#1f2e2b",
+  "lang": "de",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Kamera zählt mit", "short_name": "Kamera", "url": "./?aktion=kamera", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Barcode scannen", "short_name": "Scannen", "url": "./?aktion=scan#essen", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Mit der Nase zählen", "short_name": "Nase", "url": "./?aktion=nase", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

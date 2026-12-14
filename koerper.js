@@ -1,0 +1,206 @@
+"use strict";
+/* Körper: Gewicht, Maße, Schlaf und Energie, Schritte, Samsung-Health-Import, Fortschrittsfotos. */
+
+function linienChart(svg, punkte, { einheit = "", nachkomma = 1, leer = "Noch keine Werte." } = {}) {
+  const H = 140, W = breite(svg, H);
+  if (punkte.length < 2) { svg.setAttribute("viewBox", `0 0 ${W} 28`); svg.innerHTML = (punkte.length || leer) ? `<text x="0" y="18" fill="#a9b8b1" font-size="14">${punkte.length ? "Ab dem zweiten Wert gibt es hier eine Kurve." : leer}</text>` : ""; return; }
+  const xs = punkte.map(p => zuMs(p[0])), ys = punkte.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), spanne = Math.max(y1 - y0, 1);
+  const X = x => 8 + (W - 16) * (x - x0) / Math.max(x1 - x0, 1), Y = y => H - 22 - (H - 44) * (y - (y0 - spanne * .1)) / (spanne * 1.2);
+  let s = `<text x="0" y="12" fill="#6f827b" font-size="11">${zahlDe(y1, nachkomma)} ${einheit}</text><text x="0" y="${H - 26}" fill="#6f827b" font-size="11">${zahlDe(y0, nachkomma)} ${einheit}</text>`;
+  s += `<polyline fill="none" stroke="#eceee4" stroke-width="2.5" stroke-linejoin="round" points="${punkte.map(p => `${X(zuMs(p[0])).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>`;
+  const letzte = punkte[punkte.length - 1];
+  s += `<circle cx="${X(zuMs(letzte[0]))}" cy="${Y(letzte[1])}" r="5" fill="#f0c33c"/>`;
+  s += `<text x="0" y="${H - 4}" fill="#6f827b" font-size="11">${datumDe(punkte[0][0])}</text><text x="${W}" y="${H - 4}" fill="#6f827b" font-size="11" text-anchor="end">${datumDe(letzte[0])}</text>`;
+  svg.innerHTML = s;
+}
+
+const QUALITAET = ["😫", "🙁", "😐", "🙂", "😄"], ENERGIE = ["🪫", "🥱", "😐", "💪", "⚡"];
+RENDER.push(function zeichneKoerper() {
+  const heute = heuteIso();
+  // Gewicht
+  const gew = Object.entries(D.koerper).filter(([, k]) => k.gewicht).sort(([a], [b]) => a.localeCompare(b)).map(([d, k]) => [d, k.gewicht]);
+  const letztes = gew[gew.length - 1];
+  $("#gewicht-zahl").textContent = letztes ? `${zahlDe(letztes[1])} kg` : "– kg";
+  const abStart = gew.filter(g => g[0] >= D.einstellungen.start);
+  const diff = abStart.length > 1 ? abStart[abStart.length - 1][1] - abStart[0][1] : null;
+  $("#gewicht-diff").textContent = letztes ? `${letztes[0] === heute ? "heute" : datumDe(letztes[0])}${diff != null ? `, ${diff > 0 ? "+" : ""}${zahlDe(diff)} kg seit Start` : ""}` : "Einmal pro Woche reicht, am besten morgens.";
+  linienChart($("#gewicht-chart"), gew, { einheit: "kg", leer: "Trag dein Gewicht ein, dann siehst du hier den Verlauf." });
+  // Maße
+  const masse = Object.entries(D.koerper).filter(([, k]) => k.brust || k.bauch || k.arm).sort(([a], [b]) => a.localeCompare(b));
+  const lm = masse[masse.length - 1]?.[1] || {};
+  for (const m of ["brust", "bauch", "arm"]) if (document.activeElement !== $("#m-" + m)) $("#m-" + m).value = lm[m] ?? "";
+  $("#m-verlauf").textContent = masse.length > 1 ? ["brust", "bauch", "arm"].map(m => {
+    const w = masse.filter(x => x[1][m]); if (w.length < 2) return "";
+    const d = w[w.length - 1][1][m] - w[0][1][m]; return `${{ brust: "Brust", bauch: "Bauch", arm: "Oberarm" }[m]} ${d > 0 ? "+" : ""}${zahlDe(d)} cm`;
+  }).filter(Boolean).join(" · ") + " seit der ersten Messung" : "";
+
+  // Schlaf und Energie (Eintrag gilt für den Tag des Aufwachens)
+  const s = D.schlaf[heute] || {};
+  if (document.activeElement !== $("#schlaf-h")) $("#schlaf-h").value = s.stunden ?? "";
+  $("#schlaf-quelle").textContent = s.quelle === "samsung" ? "aus Samsung Health" : "Stunden";
+  const skala = (id, symbole, feld) => {
+    if (!$(id).children.length) {
+      $(id).innerHTML = symbole.map((sy, i) => `<button data-wert="${i + 1}" aria-label="${i + 1} von 5">${sy}</button>`).join("");
+      $$(id + " button").forEach(b => b.onclick = () => { const alt = (D.schlaf[heuteIso()] || {})[feld];
+        aktion({ typ: "schlaf", datum: heuteIso(), werte: { [feld]: alt === +b.dataset.wert ? null : +b.dataset.wert } }); });
+    }
+    $$(id + " button").forEach(b => b.setAttribute("aria-pressed", s[feld] === +b.dataset.wert));
+  };
+  skala("#skala-qualitaet", QUALITAET, "qualitaet"); skala("#skala-energie", ENERGIE, "energie");
+  const tage = [...Array(14)].map((_, i) => plusTage(heute, i - 13)), H = 140, W = breite($("#schlaf-chart"), H), bw = W / 14;
+  let svg = `<line x1="0" x2="${W}" y1="${H - 20 - (H - 34) * 8 / 11}" y2="${H - 20 - (H - 34) * 8 / 11}" stroke="rgba(236,238,228,.2)" stroke-dasharray="4 5"/><text x="0" y="${H - 24 - (H - 34) * 8 / 11}" fill="#6f827b" font-size="11">8 h</text>`;
+  tage.forEach((t, i) => { const v = D.schlaf[t]; if (!v?.stunden) return; const h = (H - 34) * Math.min(v.stunden, 11) / 11;
+    svg += `<rect x="${i * bw + bw * .2}" y="${H - 20 - h}" width="${bw * .6}" height="${h}" rx="2" fill="${v.stunden < 6.5 ? "#e8604a" : "#86b9dc"}"/>`;
+    if (v.energie) svg += `<text x="${i * bw + bw * .5}" y="${H - 24 - h}" font-size="12" text-anchor="middle">${ENERGIE[v.energie - 1]}</text>`; });
+  svg += `<text x="0" y="${H - 4}" fill="#6f827b" font-size="11">${datumDe(tage[0])}</text><text x="${W}" y="${H - 4}" fill="#6f827b" font-size="11" text-anchor="end">heute</text>`;
+  $("#schlaf-chart").innerHTML = svg;
+
+  // Schritte
+  const st = D.schritte[heute] || 0, sz = D.einstellungen.schritteZiel;
+  if (document.activeElement !== $("#schritte")) $("#schritte").value = st || "";
+  $("#schritte-rest").textContent = sz ? `von ${tausender(sz)} Schritten${st >= sz ? " ✓" : ""}` : (D.schrittQuelle || {})[heute] === "samsung" ? "Schritte heute (Samsung)" : "Schritte heute";
+
+});
+let fotosGeladen = false;
+RENDER.push(() => { if (!fotosGeladen && document.body.dataset.tab === "koerper") { fotosGeladen = true; zeigeFotos(); } });
+
+$("#gewicht-ok").onclick = () => {
+  const g = zahl($("#gewicht-neu").value, 0, 300); if (g < 30) return toast("Gewicht in kg eintragen");
+  aktion({ typ: "koerper", datum: heuteIso(), werte: { gewicht: Math.round(g * 10) / 10 } }); $("#gewicht-neu").value = ""; toast(`${zahlDe(g)} kg eingetragen`);
+};
+$("#m-ok").onclick = () => {
+  const w = {}; for (const m of ["brust", "bauch", "arm"]) { const v = zahl($("#m-" + m).value, 0, 300); w[m] = v || null; }
+  aktion({ typ: "koerper", datum: heuteIso(), werte: w }); toast("Maße gespeichert");
+};
+$("#schlaf-h").onchange = () => { const h = zahl($("#schlaf-h").value, 0, 16); aktion({ typ: "schlaf", datum: heuteIso(), werte: { stunden: h || null, quelle: h ? "hand" : null } }); };
+$("#schritte").onchange = () => aktion({ typ: "schritte", datum: heuteIso(), n: Math.round(zahl($("#schritte").value, 0, 200000)) });
+
+/* ================= Samsung Health: Export-Dateien einlesen ================= */
+function csvZeilen(text) {                                      // kleiner CSV-Leser mit Anführungszeichen
+  const zeilen = []; let feld = "", zeile = [], inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) { if (c === '"') { if (text[i + 1] === '"') { feld += '"'; i++; } else inQ = false; } else feld += c; }
+    else if (c === '"') inQ = true;
+    else if (c === ",") { zeile.push(feld); feld = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; zeile.push(feld); zeilen.push(zeile); zeile = []; feld = ""; }
+    else feld += c;
+  }
+  if (feld || zeile.length) { zeile.push(feld); zeilen.push(zeile); }
+  return zeilen;
+}
+function tabelle(text) {                                         // Samsung: 1. Zeile Metadaten, dann Spaltennamen
+  const z = csvZeilen(text.replace(/^﻿/, ""));
+  const k = z.findIndex(r => r.some(f => /(start_time|day_time|end_time)$/.test(f.trim())));
+  if (k < 0) return [];
+  const kopf = z[k].map(f => f.trim());
+  return z.slice(k + 1).filter(r => r.length > 1).map(r => Object.fromEntries(kopf.map((h, i) => [h, (r[i] ?? "").trim()])));
+}
+const spalte = (o, ende) => { const k = Object.keys(o).find(x => x === ende || x.endsWith("." + ende)); return k ? o[k] : undefined; };
+function zeitpunkt(wert, offset) {                               // Samsung speichert UTC + Zeitzone getrennt
+  if (wert == null || wert === "") return null;
+  let ms = /^\d{11,}$/.test(String(wert)) ? Number(wert) : Date.parse(String(wert).replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(wert) ? "" : "Z"));
+  if (!Number.isFinite(ms)) return null;
+  const m = String(offset || "").match(/([+-])(\d{2}):?(\d{2})/);
+  ms += m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +m[3]) * 60000 : -new Date(ms).getTimezoneOffset() * 60000;
+  return ms;                                                     // "lokale" Zeit als UTC-Zahl
+}
+function samsungAuswerten(dateien) {
+  const schlafIntervalle = {}, schritte = {}, schrittQuelleTyp = {};
+  for (const { name, text } of dateien) {
+    const n = name.toLowerCase().split("/").pop();
+    let zeilen = [];
+    if (n.endsWith(".json")) { try { const j = JSON.parse(text); zeilen = Array.isArray(j) ? j : (j.data || j.items || []); } catch { continue; } }
+    else zeilen = tabelle(text);
+    if (/sleep/.test(n) && !/(stage|raw|snor|goal|apnea|score|spo2|oxygen|temperature)/.test(n)) {
+      for (const z of zeilen) {
+        const off = spalte(z, "time_offset"), a = zeitpunkt(spalte(z, "start_time"), off), b = zeitpunkt(spalte(z, "end_time"), off);
+        if (!a || !b || b <= a || b - a > 16 * 3600000) continue;
+        const tag = ausMs(b - (b % TAG_MS));
+        (schlafIntervalle[tag] = schlafIntervalle[tag] || []).push([a, b]);
+      }
+    }
+    if (/(step_daily_trend|pedometer_day_summary|step_count|steps)/.test(n)) {
+      for (const z of zeilen) {
+        const dt = spalte(z, "day_time"), anzahl = Number(spalte(z, "count") ?? spalte(z, "step_count"));
+        if (!dt || !Number.isFinite(anzahl) || anzahl <= 0) continue;
+        const tag = /^\d{11,}$/.test(dt) ? ausMs(Number(dt)) : String(dt).slice(0, 10);
+        const typ = Number(spalte(z, "source_type") ?? 0);
+        if (typ === -2) { schritte[tag] = Math.round(anzahl); schrittQuelleTyp[tag] = -2; }      // -2 = alle Geräte zusammen
+        else if (schrittQuelleTyp[tag] !== -2) schritte[tag] = Math.max(schritte[tag] || 0, Math.round(anzahl));
+      }
+    }
+  }
+  const schlaf = {};
+  for (const [tag, iv] of Object.entries(schlafIntervalle)) {        // überlappende Einträge zusammenfassen
+    iv.sort((x, y) => x[0] - y[0]); let summe = 0, [a, b] = iv[0];
+    for (const [c, d] of iv.slice(1)) { if (c <= b) b = Math.max(b, d); else { summe += b - a; [a, b] = [c, d]; } }
+    summe += b - a; schlaf[tag] = Math.round(summe / 36e5 * 4) / 4;
+  }
+  return { schlaf, schritte };
+}
+$("#samsung-laden").onclick = () => $("#samsung-datei").click();
+$("#samsung-datei").onchange = async e => {
+  const liste = [...e.target.files]; e.target.value = ""; if (!liste.length) return;
+  $("#samsung-status").innerHTML = '<span class="lade"></span>Lese Dateien …';
+  try {
+    const dateien = [];
+    for (const f of liste) {
+      if (/\.zip$/i.test(f.name)) {
+        if (!window.fflate) await skriptLaden("zx/fflate.min.js");
+        const inhalt = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: d => /(sleep|step|pedometer)/i.test(d.name) && /\.(csv|json)$/i.test(d.name) });
+        for (const [name, daten] of Object.entries(inhalt)) dateien.push({ name, text: fflate.strFromU8(daten) });
+      } else dateien.push({ name: f.name, text: await f.text() });
+    }
+    const { schlaf, schritte } = samsungAuswerten(dateien);
+    const ns = Object.keys(schlaf).length, nt = Object.keys(schritte).length;
+    if (!ns && !nt) { $("#samsung-status").textContent = "Keine Schlaf- oder Schrittdaten gefunden. Wähl die Dateien mit „sleep“ oder „step_daily_trend“ im Namen (oder die ganze ZIP)."; return; }
+    aktion({ typ: "import", schlaf, schritte });
+    const alle = [...Object.keys(schlaf), ...Object.keys(schritte)].sort();
+    $("#samsung-status").textContent = `Übernommen: ${ns} ${ns === 1 ? "Nacht" : "Nächte"} Schlaf, ${nt} Tage Schritte (${datumDe(alle[0])} bis ${datumDe(alle[alle.length - 1])}). Was du von Hand eingetragen hast, bleibt.`;
+  } catch (err) { console.error(err); $("#samsung-status").textContent = "Die Dateien ließen sich nicht lesen."; }
+};
+
+/* ================= Fortschrittsfotos (IndexedDB, nur auf diesem Handy) ================= */
+let fotoDb = null, fotoUrls = [];
+function db() {
+  if (fotoDb) return fotoDb;
+  fotoDb = new Promise((ok, fehler) => { const r = indexedDB.open("lz_fotos", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("fotos", { keyPath: "id" }); r.onsuccess = () => ok(r.result); r.onerror = () => fehler(r.error); });
+  return fotoDb;
+}
+async function fotoAlle() { const d = await db(); return new Promise((ok, f) => { const r = d.transaction("fotos").objectStore("fotos").getAll(); r.onsuccess = () => ok(r.result.sort((a, b) => a.datum.localeCompare(b.datum) || a.id.localeCompare(b.id))); r.onerror = () => f(r.error); }); }
+async function fotoSchreiben(o, loeschen) { const d = await db(); return new Promise((ok, f) => { const t = d.transaction("fotos", "readwrite"); loeschen ? t.objectStore("fotos").delete(o) : t.objectStore("fotos").put(o); t.oncomplete = ok; t.onerror = () => f(t.error); }); }
+let fotoListe = [];
+async function zeigeFotos() {
+  try {
+    fotoListe = await fotoAlle();
+    fotoUrls.forEach(u => URL.revokeObjectURL(u)); fotoUrls = fotoListe.map(f => URL.createObjectURL(f.blob));
+    $("#fotos").innerHTML = fotoListe.map((f, i) => `<button data-foto="${i}" aria-label="Foto vom ${datumDe(f.datum)}"><img src="${fotoUrls[i]}" alt=""><span>${datumDe(f.datum)}</span></button>`).join("");
+    $$("#fotos [data-foto]").forEach(b => b.onclick = () => fotoZeigen(+b.dataset.foto));
+  } catch { $("#fotos").innerHTML = '<p class="leise">Fotos gehen in diesem Browser nicht.</p>'; }
+}
+let fotoOffen = null;
+function fotoZeigen(i) {
+  const f = fotoListe[i]; fotoOffen = f;
+  $("#df-titel").textContent = i ? `Vorher und ${datumDe(f.datum)}` : `Erstes Foto: ${datumDe(f.datum)}`;
+  $("#df-erst").src = fotoUrls[0]; $("#df-erst-text").textContent = `${datumDe(fotoListe[0].datum)}${gewichtAm(fotoListe[0].datum)}`;
+  $("#df-bild").src = fotoUrls[i]; $("#df-bild-text").textContent = `${datumDe(f.datum)}${gewichtAm(f.datum)} · Tag ${tageZwischen(D.einstellungen.start, f.datum) + 1}`;
+  oeffne("#d-foto");
+}
+function gewichtAm(datum) {
+  const g = Object.entries(D.koerper).filter(([d, k]) => k.gewicht && d <= datum).sort().pop();
+  return g ? `, ${zahlDe(g[1].gewicht)} kg` : "";
+}
+$("#df-zu").onclick = () => $("#d-foto").close();
+$("#df-loeschen").onclick = async () => { if (!fotoOffen || !confirm("Dieses Foto löschen?")) return; await fotoSchreiben(fotoOffen.id, true); $("#d-foto").close(); zeigeFotos(); toast("Foto gelöscht"); };
+$("#foto-neu").onclick = () => $("#foto-datei").click();
+$("#foto-datei").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const b64 = await bildVerkleinern(f, 1280, .85), blob = await (await fetch("data:image/jpeg;base64," + b64)).blob();
+    await fotoSchreiben({ id: neueId(), datum: heuteIso(), blob }); zeigeFotos(); toast("Foto gespeichert");
+    navigator.storage?.persist?.();
+  } catch { toast("Foto konnte nicht gespeichert werden."); }
+};

@@ -5,7 +5,7 @@
 /* ================= Tagesringe ================= */
 function ringe(datum) {
   const e = D.einstellungen, a = auswertung(D), w = tagesWerte(datum);
-  const r = [{ id: "ls", name: "Liegestütze", wert: a.info(datum).summe, ziel: e.ziel, farbe: "#f0c33c", text: (v, z) => `${v} von ${z}` }];
+  const r = [{ id: "ls", name: "Liegestütze", wert: a.info(datum).summe, ziel: e.ziel, farbe: "var(--band)", text: (v, z) => `${v} von ${z}` }];
   if (e.trinkZiel) r.push({ id: "trinken", name: "Trinken", wert: w.trinken, ziel: e.trinkZiel, farbe: "#86b9dc", text: (v, z) => `${zahlDe(v / 1000, 1)} von ${zahlDe(z / 1000, 1)} L` });
   if (e.eiweissZiel) r.push({ id: "eiweiss", name: "Eiweiß", wert: w.eiweiss, ziel: e.eiweissZiel, farbe: "#e8604a", text: (v, z) => `${tausender(v)} von ${z} g` });
   else if (e.schritteZiel) r.push({ id: "schritte", name: "Schritte", wert: D.schritte[datum] || 0, ziel: e.schritteZiel, farbe: "#9fd39a", text: (v, z) => `${tausender(v)} von ${tausender(z)}` });
@@ -18,8 +18,8 @@ function ringSvg(r, gr = 104, st = 11) {
   r.forEach((x, i) => {
     const rad = c - st / 2 - i * (st + luecke), u = 2 * Math.PI * rad, p = Math.min(x.anteil, 1);
     if (rad <= st / 2) return;
-    s += `<circle cx="${c}" cy="${c}" r="${rad}" fill="none" stroke="${x.farbe}" stroke-opacity=".18" stroke-width="${st}"/>`;
-    if (p > 0) s += `<circle cx="${c}" cy="${c}" r="${rad}" fill="none" stroke="${x.farbe}" stroke-width="${st}" stroke-linecap="round" stroke-dasharray="${(u * p).toFixed(1)} ${(u + 1).toFixed(1)}" transform="rotate(-90 ${c} ${c})"/>`;
+    s += `<circle cx="${c}" cy="${c}" r="${rad}" fill="none" style="stroke:${x.farbe}" stroke-opacity=".18" stroke-width="${st}"/>`;
+    if (p > 0) s += `<circle cx="${c}" cy="${c}" r="${rad}" fill="none" style="stroke:${x.farbe}" stroke-width="${st}" stroke-linecap="round" stroke-dasharray="${(u * p).toFixed(1)} ${(u + 1).toFixed(1)}" transform="rotate(-90 ${c} ${c})"/>`;
   });
   return s + "</svg>";
 }
@@ -36,7 +36,7 @@ function tagesform(datum) {
   if (s.energie) teile.push([0.3, (s.energie - 1) / 4]);
   if (!teile.length) return null;
   const g = teile.reduce((x, [w]) => x + w, 0), wert = Math.round(teile.reduce((x, [w, v]) => x + w * v, 0) / g * 100);
-  const letzter = D.tests[D.tests.length - 1], faellig = !letzter || tageZwischen(letzter.datum, datum) >= 14;
+  const letzter = D.tests[D.tests.length - 1], faellig = !letzter || tageZwischen(letzter.datum, datum) >= (D.einstellungen.testAbstand || 14);
   if (wert >= 70) return { wert, stufe: "gut", name: "gut", faellig, rat: faellig ? "Guter Tag für den Max-Test." : "Guter Tag für größere Sätze." };
   if (wert >= 45) return { wert, stufe: "mittel", name: "normal", faellig, rat: "Ganz normal trainieren, Sätze über den Tag verteilen." };
   return { wert, stufe: "schwach", name: "schwach", faellig, rat: "Heute kleinere Sätze und längere Pausen, kein Max-Test. Die 100 zählen trotzdem." };

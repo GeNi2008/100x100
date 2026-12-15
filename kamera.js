@@ -1,8 +1,9 @@
 // Kamera zählt mit: MediaPipe Pose erkennt den Körper, zaehllogik.mjs zählt, nach einer Pause wird der Satz gespeichert.
 import { FilesetResolver, PoseLandmarker } from "./mp/vision_bundle.mjs";
-import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.15-4";
+import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.15-5";
 
 const $ = s => document.querySelector(s);
+const akzent = () => getComputedStyle(document.documentElement).getPropertyValue("--band").trim() || "#f0c33c";
 const LZ = window.LZ;
 const AUTO_MS = 6000, COUNTDOWN = 5;
 const LINIEN = [[11, 13], [13, 15], [12, 14], [14, 16], [11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
@@ -28,7 +29,7 @@ async function kameraStart() {
 }
 
 export async function oeffne(welche = "liegestuetz", opt = {}) {
-  uebung = welche; optTest = !!opt.test; gespeichert = 0; countdownBis = 0; letzteZeit = -1;
+  uebung = welche; optTest = !!opt.test; gespeichert = 0; countdownBis = 0; letzteZeit = -1; facing = LZ.geraet.kameraStart || "user";
   z = new RepZaehler({ uebung, strenge: LZ.geraet.strenge || "normal" }); basis = z.stand();
   $("#kamera").classList.add("an");
   $("#k-titel").textContent = (optTest ? "Max-Test: " : "") + UEBUNGEN[uebung].name;
@@ -91,7 +92,8 @@ function schleife() {
     if (text !== status) { status = text; $("#k-status").textContent = text; if (r.hinweis && /Tiefer|Weiter|Hüfte|Po runter|Nicht gezählt/.test(r.hinweis) && t - letzteAnsage > 4000) { LZ.sag(r.hinweis.replace(/[!–]/g, ",")); letzteAnsage = t; } }
     if (r.abgelehnt) { LZ.vibrieren([30, 40, 30]); anzeigen(); }
     // Automatisch speichern, wenn ein paar Sekunden nichts mehr kommt
-    if (satz() > 0 && t - z.letzteRep > AUTO_MS) {
+    const autoMs = (LZ.geraet.autoSpeichern ?? AUTO_MS / 1000) * 1000;   // 0 = nie, nur mit „Fertig“
+    if (autoMs > 0 && satz() > 0 && t - z.letzteRep > autoMs) {
       if (!countdownBis) { countdownBis = t + COUNTDOWN * 1000; $("#k-auto").classList.add("an"); }
       const rest = Math.ceil((countdownBis - t) / 1000);
       $("#k-auto-text").textContent = `Speichere ${satz()} in ${Math.max(rest, 0)} s …`;
@@ -113,7 +115,7 @@ function zeichne(lm, r, v) {
   for (const [a, b] of LINIEN) {
     if ((lm[a].visibility ?? 1) < .4 || (lm[b].visibility ?? 1) < .4) continue;
     const an = aktiv.has(a) && aktiv.has(b);
-    ctx.strokeStyle = an ? (r.zustand === "gebeugt" ? "#f0c33c" : "#eceee4") : "rgba(236,238,228,.45)";
+    ctx.strokeStyle = an ? (r.zustand === "gebeugt" ? akzent() : "#eceee4") : "rgba(236,238,228,.45)";
     ctx.lineWidth = an ? 7 : 4;
     const [x1, y1] = P(a), [x2, y2] = P(b); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
   }
@@ -124,7 +126,7 @@ function zeichne(lm, r, v) {
   }
   if (r.winkel != null && r.seite) {
     const [x, y] = P(UEBUNGEN[uebung].gelenk[r.seite][1]);
-    ctx.fillStyle = "#f0c33c"; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = akzent(); ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill();
   }
 }
 

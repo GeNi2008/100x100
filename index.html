@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.15-4">
+<link rel="stylesheet" href="style.css?v=2026.12.15-5">
 </head>
 <body data-tab="heute">
 
@@ -478,12 +478,42 @@
   <div id="e-plaene"></div>
   <button class="textknopf" id="e-plan-neu">Plan hinzufügen</button>
 
-  <h3>Zählen (dieses Handy)</h3>
+  <h3>Training</h3>
+  <div class="zeile"><label for="e-autopause">Pause-Timer nach jedem Satz</label>
+    <select id="e-autopause"><option value="0">aus</option><option value="45">0:45</option><option value="60">1:00</option><option value="90">1:30</option><option value="120">2:00</option><option value="180">3:00</option></select></div>
+  <div class="zeile"><label for="e-satzanteil">Satzgröße-Vorschlag</label>
+    <select id="e-satzanteil"><option value="40">40 % vom besten Satz</option><option value="50">50 % (Standard)</option><option value="60">60 %</option></select></div>
+  <div class="zeile"><label for="e-testabstand">Max-Test alle</label>
+    <select id="e-testabstand"><option value="7">7 Tage</option><option value="14">14 Tage</option><option value="21">21 Tage</option><option value="28">28 Tage</option></select></div>
+
+  <h3>Kamera und Zählen (dieses Handy)</h3>
   <div class="zeile"><label for="e-strenge">Kamera-Strenge</label>
     <select id="e-strenge"><option value="locker">locker</option><option value="normal">normal</option><option value="streng">streng</option></select></div>
+  <div class="zeile"><label for="e-kamerastart">Kamera beim Öffnen</label>
+    <select id="e-kamerastart"><option value="user">vorne (Selfie)</option><option value="environment">hinten</option></select></div>
+  <div class="zeile"><label for="e-autospeichern">Satz speichern nach Pause von</label>
+    <select id="e-autospeichern"><option value="3">3 s</option><option value="6">6 s (Standard)</option><option value="10">10 s</option><option value="20">20 s</option><option value="0">nie, nur mit „Fertig“</option></select></div>
+  <div class="zeile"><label for="e-wach">Bildschirm beim Zählen anlassen</label><input type="checkbox" id="e-wach"></div>
+
+  <h3>Töne und Ansagen (dieses Handy)</h3>
   <div class="zeile"><label for="e-ansage">Ansage</label>
     <select id="e-ansage"><option value="aus">aus</option><option value="10">alle 10</option><option value="1">jede Wiederholung</option></select></div>
+  <div class="zeile"><label for="e-tempo">Sprechtempo</label>
+    <select id="e-tempo"><option value="langsam">langsam</option><option value="normal">normal</option><option value="schnell">schnell</option></select></div>
+  <div class="zeile"><label for="e-toene">Töne (Piepen)</label>
+    <select id="e-toene"><option value="aus">aus</option><option value="leise">leise</option><option value="normal">normal</option><option value="laut">laut</option></select></div>
   <div class="zeile"><label for="e-vibration">Vibration</label><input type="checkbox" id="e-vibration"></div>
+
+  <h3>Darstellung (dieses Handy)</h3>
+  <div class="zeile"><label for="e-akzent">Farbe</label>
+    <select id="e-akzent"><option value="gelb">Gelb</option><option value="gruen">Grün</option><option value="blau">Blau</option><option value="orange">Orange</option><option value="pink">Pink</option></select></div>
+  <div class="zeile"><label for="e-schrift">Schriftgröße</label>
+    <select id="e-schrift"><option value="normal">normal</option><option value="gross">groß</option><option value="sehrgross">sehr groß</option></select></div>
+  <div class="zeile"><label for="e-startseite">Beim Öffnen zeigen</label>
+    <select id="e-startseite"><option value="heute">Training</option><option value="essen">Essen</option><option value="koerper">Körper</option><option value="tage">Verlauf</option></select></div>
+  <div class="zeile"><label for="e-tab-essen">Bereich „Essen“ anzeigen</label><input type="checkbox" id="e-tab-essen"></div>
+  <div class="zeile"><label for="e-tab-koerper">Bereich „Körper“ anzeigen</label><input type="checkbox" id="e-tab-koerper"></div>
+  <div class="zeile"><label for="e-rang">Körper-Rang im Verlauf</label><input type="checkbox" id="e-rang"></div>
 
   <h3>Ziele Essen und Trinken</h3>
   <div class="feldgitter">
@@ -603,14 +633,14 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.15-4"></script>
-<script src="lebensmittel.js?v=2026.12.15-4"></script>
-<script src="essen.js?v=2026.12.15-4"></script>
-<script src="koerper.js?v=2026.12.15-4"></script>
-<script src="verlauf.js?v=2026.12.15-4"></script>
-<script src="raenge.js?v=2026.12.15-4"></script>
-<script src="motivation.js?v=2026.12.15-4"></script>
-<script src="workout.js?v=2026.12.15-4"></script>
+<script src="app.js?v=2026.12.15-5"></script>
+<script src="lebensmittel.js?v=2026.12.15-5"></script>
+<script src="essen.js?v=2026.12.15-5"></script>
+<script src="koerper.js?v=2026.12.15-5"></script>
+<script src="verlauf.js?v=2026.12.15-5"></script>
+<script src="raenge.js?v=2026.12.15-5"></script>
+<script src="motivation.js?v=2026.12.15-5"></script>
+<script src="workout.js?v=2026.12.15-5"></script>
 <script>start();</script>
 </body>
 </html>

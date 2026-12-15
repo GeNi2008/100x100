@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.15-4";
+const APP_VERSION = "2026.12.15-5";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -107,7 +107,19 @@ function ergaenzen(d) {                               // ältere Stände auf den
 }
 const HATTE_DATEN = localStorage.getItem("lz_daten") != null;
 let D = ergaenzen(laden("lz_daten", null) || leereDaten());
-let geraet = Object.assign({ ansage: "10", vibration: true, strenge: "normal" }, laden("lz_geraet", {}));
+const GERAET_STANDARD = { ansage: "10", vibration: true, strenge: "normal", tempo: "normal", toene: "normal", autoPause: 0, autoSpeichern: 6,
+  kameraStart: "user", wach: true, akzent: "gelb", schrift: "normal", startseite: "heute", tabEssen: true, tabKoerper: true, rangZeigen: true };
+let geraet = Object.assign({}, GERAET_STANDARD, laden("lz_geraet", {}));
+/* Darstellung anwenden: Farbe, Schriftgröße, ausgeblendete Bereiche */
+const AKZENTE = { gelb: ["#f0c33c", "#2a2205"], gruen: ["#7fd18b", "#0f2613"], blau: ["#72b8f0", "#0b1d2c"], orange: ["#f29a4a", "#2b1505"], pink: ["#f291bd", "#2b0b1a"] };
+function darstellungAnwenden() {
+  const [f, t] = AKZENTE[geraet.akzent] || AKZENTE.gelb, w = document.documentElement;
+  w.style.setProperty("--band", f); w.style.setProperty("--band-text", t);
+  w.style.zoom = { normal: "", gross: "1.12", sehrgross: "1.25" }[geraet.schrift] || "";
+  const zeigen = { essen: geraet.tabEssen !== false, koerper: geraet.tabKoerper !== false };
+  for (const [k, an] of Object.entries(zeigen)) { const b = document.querySelector(`nav button[data-tab="${k}"]`); if (b) b.hidden = !an; }
+  if (document.body.dataset.tab && zeigen[document.body.dataset.tab] === false) tab("heute");
+}
 let speicherVoll = false;
 
 function speichern() {
@@ -339,7 +351,7 @@ RENDER.push(function zeichneTraining(vorher) {
   $("#variante").innerHTML = `<b>Variante heute: ${v[0]}.</b> ${v[1]}`;
 
   // Max-Test
-  const letzter = D.tests[D.tests.length - 1], faellig = !letzter || tageZwischen(letzter.datum, heuteIso()) >= 14;
+  const letzter = D.tests[D.tests.length - 1], faellig = !letzter || tageZwischen(letzter.datum, heuteIso()) >= (D.einstellungen.testAbstand || 14);
   const zielTest = letzter ? Math.ceil(letzter.n * 1.1) : null;
   $("#maxtest").innerHTML = `<b>Max-Test${faellig ? " fällig" : ""}.</b> ${letzter
     ? `Letzter: ${letzter.n} am Stück (${datumDe(letzter.datum)}). Ziel beim nächsten: ${zielTest}.${faellig ? "" : ` Nächster ab ${datumDe(plusTage(letzter.datum, 14))}.`}`
@@ -368,7 +380,7 @@ RENDER.push(function zeichneTraining(vorher) {
   zeigeSaetze($("#heute-saetze"), h.saetze, "Noch kein Satz. Tipp oben auf einen Plan oder lass die Kamera zählen.");
   $("#btn-pause-heute").textContent = h.pause ? "Pause für heute aufheben" : "Heute krank oder verletzt?";
 
-  const bs = Math.max(letzter ? letzter.n : 0, a.besterSatz), satz = Math.max(5, Math.round(bs * .5));
+  const bs = Math.max(letzter ? letzter.n : 0, a.besterSatz), satz = Math.max(5, Math.round(bs * (D.einstellungen.satzAnteil || 50) / 100));
   $("#tipp-satz").innerHTML = bs ? `Dein bester Wert: <b>${bs}</b> am Stück. Gute Satzgröße für den Alltag: etwa <b>${satz}</b>, also rund ${Math.ceil(a.ziel / satz)} Sätze am Tag.`
     : "Mach einen Max-Test (Training → Max-Test). Danach schlägt dir die App hier eine passende Satzgröße vor.";
   $("#tipp-varianten").innerHTML = [1, 2, 3, 4, 5, 6, 0].map(t => `<li><b>${WT[t]}: ${VARIANTEN[t][0]}</b> – ${VARIANTEN[t][1]}</li>`).join("");
@@ -407,6 +419,7 @@ function neuerSatz(n, extra = {}) {
   if (extra.test) aktion({ typ: "test", id: neueId(), datum, n });
   vibrieren(30);
   if (!extra.still) toast(`${n} eingetragen`, () => aktion({ typ: "loeschen", id: a.id }));
+  if (!extra.still && !extra.test && geraet.autoPause > 0) pauseStart(geraet.autoPause);   // wie bei Hevy und Strong: Pause startet von selbst
   return a.id;
 }
 function uebungSpeichern(typ, n, quelle) {
@@ -438,15 +451,17 @@ function nativ(methode, ...args) {                       // Aufruf mit Antwort p
 function vibrieren(muster) { if (geraet.vibration && navigator.vibrate) navigator.vibrate(muster); }
 function sag(text) {
   if (geraet.ansage === "aus") return;
+  const rate = { langsam: 0.95, normal: 1.15, schnell: 1.4 }[geraet.tempo] || 1.15;
   if (NATIV?.sprechen) { try { NATIV.sprechen(String(text)); } catch {} return; }
   if (!("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 1.15;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = rate;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 let audio;
 function piep(dauer = .18, hz = 880) {
+  const laut = { aus: 0, leise: .08, normal: .25, laut: .6 }[geraet.toene] ?? .25; if (!laut) return;
   try { audio = audio || new AudioContext(); const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = hz; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(.25, audio.currentTime);
+    o.frequency.value = hz; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(laut, audio.currentTime);
     g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dauer); o.start(); o.stop(audio.currentTime + dauer); } catch {}
 }
 function oeffne(id) { const d = $(id); if (!d.open) d.showModal(); }
@@ -538,6 +553,7 @@ async function teilen(text) {
 /* ================= Zählen mit der Nase ================= */
 let zn = 0, zletzt = 0, wakeLock = null, zbasis = 0, zTest = false;
 async function wachHalten(an) {
+  if (an && geraet.wach === false) return;
   if (NATIV?.wach) { try { NATIV.wach(!!an); } catch {} return; }
   try { if (an && !wakeLock) wakeLock = await navigator.wakeLock?.request("screen"); else if (!an && wakeLock) { await wakeLock.release(); wakeLock = null; } } catch {}
 }
@@ -641,6 +657,10 @@ $("#btn-einst").onclick = () => {
   $("#e-start").value = e.start; $("#e-ziel").value = e.ziel; $("#e-tage").value = e.tage; $("#e-grund").value = e.grund || "";
   $("#e-plaene").innerHTML = ""; (e.plaene || []).forEach(planZeile);
   $("#e-ansage").value = geraet.ansage; $("#e-vibration").checked = geraet.vibration; $("#e-strenge").value = geraet.strenge;
+  for (const [id, k] of [["tempo", "tempo"], ["toene", "toene"], ["autopause", "autoPause"], ["autospeichern", "autoSpeichern"], ["kamerastart", "kameraStart"],
+    ["akzent", "akzent"], ["schrift", "schrift"], ["startseite", "startseite"]]) $("#e-" + id).value = String(geraet[k]);
+  for (const [id, k] of [["wach", "wach"], ["tab-essen", "tabEssen"], ["tab-koerper", "tabKoerper"], ["rang", "rangZeigen"]]) $("#e-" + id).checked = geraet[k] !== false;
+  $("#e-satzanteil").value = String(e.satzAnteil || 50); $("#e-testabstand").value = String(e.testAbstand || 14);
   $("#e-kcal").value = e.kcalZiel || ""; $("#e-eiweiss").value = e.eiweissZiel || ""; $("#e-trinken").value = e.trinkZiel || ""; $("#e-schritte").value = e.schritteZiel || "";
   const letztesGewicht = Object.entries(D.koerper).filter(([, k]) => k.gewicht).sort().pop();
   $("#r-gewicht").value = letztesGewicht ? letztesGewicht[1].gewicht : (r.gewicht || ""); $("#r-groesse").value = r.groesse || ""; $("#r-alter").value = r.alter || "";
@@ -666,10 +686,16 @@ $("#e-speichern").onclick = () => {
   aktion({ typ: "einstellungen", werte: {
     start: $("#e-start").value || e.start, ziel: ganz("#e-ziel", 1, 1000, e.ziel), tage: ganz("#e-tage", 1, 1000, e.tage),
     grund: $("#e-grund").value.trim().slice(0, 200), plaene,
+    satzAnteil: ganz("#e-satzanteil", 30, 70, 50), testAbstand: ganz("#e-testabstand", 7, 28, 14),
     kcalZiel: ganz("#e-kcal", 0, 10000, 0), eiweissZiel: ganz("#e-eiweiss", 0, 500, 0), trinkZiel: ganz("#e-trinken", 0, 8000, 0), schritteZiel: ganz("#e-schritte", 0, 100000, 0),
     rechner: { gewicht: $("#r-gewicht").value, groesse: $("#r-groesse").value, alter: $("#r-alter").value, geschlecht: $("#r-geschlecht").value, aktiv: $("#r-aktiv").value, ziel: $("#r-ziel").value },
   } });
-  geraet = { ansage: $("#e-ansage").value, vibration: $("#e-vibration").checked, strenge: $("#e-strenge").value }; merken("lz_geraet", geraet);
+  Object.assign(geraet, { ansage: $("#e-ansage").value, vibration: $("#e-vibration").checked, strenge: $("#e-strenge").value,
+    tempo: $("#e-tempo").value, toene: $("#e-toene").value, autoPause: +$("#e-autopause").value, autoSpeichern: +$("#e-autospeichern").value,
+    kameraStart: $("#e-kamerastart").value, wach: $("#e-wach").checked, akzent: $("#e-akzent").value, schrift: $("#e-schrift").value,
+    startseite: $("#e-startseite").value, tabEssen: $("#e-tab-essen").checked, tabKoerper: $("#e-tab-koerper").checked, rangZeigen: $("#e-rang").checked });
+  if (geraet.startseite === "essen" && !geraet.tabEssen || geraet.startseite === "koerper" && !geraet.tabKoerper) geraet.startseite = "heute";
+  merken("lz_geraet", geraet); darstellungAnwenden(); zeichne();
   $("#d-einst").close(); toast("Gespeichert");
 };
 $("#e-ki").onclick = () => { $("#d-einst").close(); kiSchluesselBogen(); };
@@ -736,6 +762,7 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["⚙️", "Mehr Einstellungen", "Pause-Timer startet auf Wunsch nach jedem Satz, Farbe und Schriftgröße, Startseite, Bereiche ausblenden, Töne und Sprechtempo, Kamera-Optionen, Max-Test-Abstand und Satzgröße.", "2026.12.15-5"],
   ["🏅", "Körper-Rang mit Muskel-Figur", "Unter Verlauf: Jeder Muskel hat einen Rang von Holz bis Titan – aus deinem besten Satz und wie viel du pro Woche trainierst. Muskel antippen zeigt, was bis zum nächsten Rang fehlt.", "2026.12.15-4"],
   ["🧗", "Klimmzüge und Rudern", "Neu unter Weitere Übungen – für Rücken und Bizeps, die bei Liegestützen fast nichts abbekommen.", "2026.12.15-4"],
   ["🍽️", "Kalorien-Vorschläge beim Eintippen", "Schreib z. B. „Flasche Cola“ oder „2 Brezeln“ – die App schlägt Menge und Kalorien vor. Antippen übernimmt alles.", "2026.12.15-3"],
@@ -753,7 +780,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.15-4" → [2026, 12, 15, 4]
+// Versionen vergleichen: "2026.12.15-5" → [2026, 12, 15, 5]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);
@@ -790,8 +817,10 @@ $("#lvl").onclick = () => tab("tage");
 let groesseTimer;
 window.addEventListener("resize", () => { clearTimeout(groesseTimer); groesseTimer = setTimeout(() => zeichne(), 250); });
 function start() {
+  darstellungAnwenden();
   const h = location.hash.slice(1);
   if (["essen", "koerper", "tage", "tipps"].includes(h)) tab(h);
+  else if (["essen", "koerper", "tage"].includes(geraet.startseite)) tab(geraet.startseite);
   zeichne();
   let letzterTag = heuteIso();
   setInterval(() => { if (heuteIso() !== letzterTag) { letzterTag = heuteIso(); gezeichnet = -1; zeichne(); } }, 30000);

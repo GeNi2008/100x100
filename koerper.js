@@ -16,7 +16,7 @@ function linienChart(svg, punkte, { einheit = "", nachkomma = 1, leer = "Noch ke
     s += punkte.map(p => `<circle cx="${X(zuMs(p[0])).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3" fill="#a9b8b1"/>`).join("");
     s += linie(trend, "#eceee4", 3);
   } else s += linie(punkte, "#eceee4", 2.5);
-  s += `<circle cx="${X(zuMs(letzte[0]))}" cy="${Y(letzte[1])}" r="5" fill="#f0c33c"/>`;
+  s += `<circle cx="${X(zuMs(letzte[0]))}" cy="${Y(letzte[1])}" r="5" style="fill:var(--band)"/>`;
   s += `<text x="0" y="${H - 4}" fill="#6f827b" font-size="11">${datumDe(alle.reduce((m, p) => p[0] < m ? p[0] : m, alle[0][0]))}</text><text x="${W}" y="${H - 4}" fill="#6f827b" font-size="11" text-anchor="end">${datumDe(alle.reduce((m, p) => p[0] > m ? p[0] : m, alle[0][0]))}</text>`;
   svg.innerHTML = s;
 }

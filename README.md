@@ -9,6 +9,9 @@ Eine kleine App für die Challenge „100 Tage, jeden Tag 100 Liegestütze“.
 - Essen: Kalorien-Vorschläge beim Eintippen (eigene Einträge, eingebaute Grundliste mit Richtwerten, Open Food Facts), Einträge ändern und Kalorien nachtragen, Barcode-Scanner und Suche (Open Food Facts), Kalorien per Foto oder Beschreibung (Google Gemini, eigener Schlüssel), Mahlzeiten, eigene Gerichte
 - Körper: Gewicht mit Trend, echter Verbrauch aus Essen und Gewichtstrend, Maße, Schlaf, Schritte, Samsung-Health-Import, Fortschrittsfotos
 
+- Körper-Rang: Rang pro Muskel (Holz bis Titan) aus bestem Satz und Wochenmenge, Figur vorne und hinten; Klimmzüge und Rudern als Übungen
+- Einstellungen: Pause-Timer nach jedem Satz, Satzgröße, Max-Test-Abstand, Kamera (Start, automatisch speichern, Bildschirm an), Töne, Sprechtempo, Farbe, Schriftgröße, Startseite, Bereiche ausblenden
+
 Alle Daten bleiben im Speicher des eigenen Handys. Läuft als Website (GitHub Pages) und lässt sich in Chrome als App installieren.
 
 **Neue Version veröffentlichen:** Die Versionsnummer steht in `version.json`, `sw.js` (V), `app.js` (APP_VERSION), `kamera.js` (Import von zaehllogik.mjs) und `index.html` (?v= an allen Skripten). Alle gleich hochzählen, dann lädt jedes Handy beim nächsten Öffnen die neue Version.

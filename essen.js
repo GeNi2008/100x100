@@ -102,7 +102,7 @@ function zeichneWoche() {
   const z = D.einstellungen.kcalZiel, tage = [...Array(7)].map((_, i) => plusTage(heuteIso(), i - 6)), werte = tage.map(t => tagesWerte(t));
   const max = Math.max(z || 0, 500, ...werte.map(v => v.kcal)) * 1.1, H = 140, W = breite($("#woche"), H), bw = W / 7;
   let svg = "";
-  if (z) { const y = H - 20 - (H - 34) * z / max; svg += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#f0c33c" stroke-dasharray="5 5"/><text x="${W}" y="${y - 4}" fill="#f0c33c" font-size="11" text-anchor="end">Ziel ${tausender(z)}</text>`; }
+  if (z) { const y = H - 20 - (H - 34) * z / max; svg += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" style="stroke:var(--band)" stroke-dasharray="5 5"/><text x="${W}" y="${y - 4}" fill="#f0c33c" font-size="11" text-anchor="end">Ziel ${tausender(z)}</text>`; }
   werte.forEach((v, i) => {
     const h = (H - 34) * v.kcal / max, x = i * bw + bw * .2;
     svg += `<rect x="${x}" y="${H - 20 - h}" width="${bw * .6}" height="${h}" rx="2" fill="${tage[i] === heuteIso() ? "#eceee4" : "#a9b8b1"}"/>`;

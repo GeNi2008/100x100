@@ -207,7 +207,8 @@ function muskelDetail(m, a) {
 }
 RENDER.push(function zeichneRaenge() {
   const box = $("#koerperkarte"); if (!box) return;
-  const a = rangAuswertung(D);
+  const a = rangAuswertung(D), sichtbar = geraet.rangZeigen !== false;
+  box.hidden = !sichtbar;
   if (!muskelGewaehlt) muskelGewaehlt = a.schwaechster.punkte > 0 ? a.staerkster.id : "brust";
   const m = a.muskeln.find(x => x.id === muskelGewaehlt) || a.muskeln[0];
   box.innerHTML = `<div class="kopfzeile"><h2 style="margin:0">Körper-Rang</h2>${rangChip(a.gesamt, true)}</div>
@@ -231,5 +232,5 @@ RENDER.push(function zeichneRaenge() {
     if (a.gesamt.index > (vorher.gesamt ?? -1)) neu.push(`⬆️ Körper-Rang: ${a.gesamt.text}`);
   }
   if (!vorher || Object.keys(jetzt).some(k => jetzt[k] !== vorher[k])) merken("lz_raenge", jetzt);
-  if (neu.length && typeof erfolgZeigen === "function") { erfolgZeigen(neu); vibrieren([40, 40, 120]); }
+  if (sichtbar && neu.length && typeof erfolgZeigen === "function") { erfolgZeigen(neu); vibrieren([40, 40, 120]); }
 });

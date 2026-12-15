@@ -67,7 +67,7 @@ RENDER.push(function zeichneVerlauf() {
   let svg = "";
   [.5, 1].forEach(f => { const y = H - 16 - (H - 30) * f; svg += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="rgba(236,238,228,.12)" stroke-dasharray="3 4"/><text x="0" y="${y - 3}" fill="#6f827b" font-size="11">${Math.round(max * f)}</text>`; });
   a.liste.forEach((i, k) => { if (!i.bester) return; const bh = (H - 30) * i.bester / max;
-    svg += `<rect x="${k * bw + bw * .18}" y="${H - 16 - bh}" width="${Math.max(2, bw * .64)}" height="${bh}" rx="1.5" fill="${i.bester === a.besterSatz ? "#f0c33c" : "#a9b8b1"}"/>`; });
+    svg += `<rect x="${k * bw + bw * .18}" y="${H - 16 - bh}" width="${Math.max(2, bw * .64)}" height="${bh}" rx="1.5" style="fill:${i.bester === a.besterSatz ? "var(--band)" : "#a9b8b1"}"/>`; });
   if (!a.liste.some(i => i.bester)) svg += `<text x="0" y="${H - 40}" fill="#a9b8b1" font-size="14">Kommt, sobald du Sätze einträgst.</text>`;
   svg += `<text x="0" y="${H - 2}" fill="#6f827b" font-size="11">Tag 1</text>`;
   if (a.liste.length > 1) svg += `<text x="${W}" y="${H - 2}" fill="#6f827b" font-size="11" text-anchor="end">Tag ${a.liste.length}</text>`;

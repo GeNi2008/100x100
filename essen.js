@@ -56,13 +56,14 @@ RENDER.push(function zeichneEssen() {
   $("#mahlzeiten").innerHTML = MAHLZEITEN.map(([k, name]) => {
     const l = w.liste.filter(x => (x.mahlzeit || "snack") === k && !istWasser(x)), gl = gestern.filter(x => (x.mahlzeit || "snack") === k && !istWasser(x));
     return `<div class="mahlzeit"><div class="kopf"><h3>${name}</h3><span class="kc">${l.length ? tausender(summeVon(l, "kcal")) + " kcal" : ""}</span></div>
-      <ul class="saetze">${l.length ? l.map(x => `<li><span class="name">${esc(x.name)}<small>${zahlDe(x.menge)} ${esc(x.einheit)}${x.eiweiss ? ` · ${tausender(x.eiweiss)} g Eiweiß` : ""}</small></span>
-        <span class="kc">${tausender(x.kcal || 0)}</span><button class="weg" data-essen-weg="${esc(x.id)}" aria-label="${esc(x.name)} löschen">×</button></li>`).join("")
+      <ul class="saetze">${l.length ? l.map(x => `<li><span class="name" role="button" tabindex="0" data-aendern="${esc(x.id)}" title="Antippen zum Ändern">${esc(x.name)}<small>${zahlDe(x.menge)} ${esc(x.einheit)}${x.eiweiss ? ` · ${tausender(x.eiweiss)} g Eiweiß` : ""}</small></span>
+        <span class="kc${x.kcal > 0 || OHNE_KCAL_OK.test(normal(x.name)) ? "" : " fehlt"}">${x.kcal > 0 || OHNE_KCAL_OK.test(normal(x.name)) ? tausender(x.kcal || 0) : "?"}</span><button class="weg" data-essen-weg="${esc(x.id)}" aria-label="${esc(x.name)} löschen">×</button></li>`).join("")
         : `<li class="leer">Noch nichts.</li>`}</ul>
       <div class="aktion">${gl.length ? `<button class="textknopf" data-gestern="${k}">Wie gestern (${tausender(summeVon(gl, "kcal"))} kcal)</button>` : ""}
         ${l.length ? `<button class="textknopf" data-als-gericht="${k}">Als Gericht speichern</button>` : ""}</div></div>`;
   }).join("");
   $$("[data-essen-weg]").forEach(b => b.onclick = () => loeschenMitRueckgaengig(b.dataset.essenWeg, "Gelöscht"));
+  $$("#mahlzeiten [data-aendern]").forEach(el => { el.onclick = () => eintragAendern(el.dataset.aendern); el.onkeydown = e => { if (e.key === "Enter") eintragAendern(el.dataset.aendern); }; });
   $$("[data-gestern]").forEach(b => b.onclick = () => {
     const k = b.dataset.gestern, l = gestern.filter(x => (x.mahlzeit || "snack") === k && !istWasser(x));
     for (const x of l) aktion({ typ: "essen", datum: heuteIso(), eintrag: Object.assign({}, x, { id: neueId(), zeit: jetztZeit(), mahlzeit: k }) });
@@ -118,9 +119,8 @@ function vorlageAus(x) {                                     // aus einem alten 
   for (const f of ["kcal", "eiweiss", "kh", "fett"]) pro[f] = (Number(x[f]) || 0) / m;
   return { name: x.name, menge: x.menge, einheit: x.einheit, pro, art: x.art, quelle: x.quelle === "barcode" ? "barcode" : "wieder", code: x.code };
 }
-function eintragBogen(v) {
+function bogenFuellen(v) {
   vorlage = v; handGeaendert = false;
-  $("#d-essen").returnValue = "";
   $("#de-titel").textContent = v.titel || (v.art === "trinken" ? "Getränk eintragen" : "Eintragen");
   $("#de-text").textContent = v.text || "";
   $("#de-name").value = v.name || ""; $("#de-menge").value = v.menge ?? ""; $("#de-einheit").value = v.einheit || "g";
@@ -129,8 +129,21 @@ function eintragBogen(v) {
   $("#de-schnell").innerHTML = (v.schnell || []).filter(s => s[1] > 0).map(([l, m]) => `<button type="button" data-m="${m}">${esc(l)}</button>`).join("");
   $$("#de-schnell [data-m]").forEach(b => b.onclick = () => { $("#de-menge").value = b.dataset.m; rechne(); });
   if (v.pro) rechne(); else for (const f of ["kcal", "eiweiss", "kh", "fett"]) $("#de-" + f).value = v[f] ?? "";
+}
+function eintragBogen(v) {
+  bogenFuellen(v);
+  $("#d-essen").returnValue = "";
+  vorschlaegeLeeren();
   oeffne("#d-essen");
   if (!v.name) setTimeout(() => $("#de-name").focus(), 50);
+  else if (v.vorschlagen) vorschlaegeZeigen(v.name);
+}
+// Vorschlag übernehmen: Werte und Menge ins offene Fenster, Mahlzeit und „ändern“ bleiben
+function vorschlagUebernehmen(v) {
+  const m = $("#de-mahlzeit").value, alt = vorlage || {};
+  bogenFuellen(Object.assign({}, v, { mahlzeit: m, bearbeiten: alt.bearbeiten, titel: $("#de-titel").textContent,
+    art: v.art || (alt.art === "trinken" ? "trinken" : undefined) }));
+  vorschlaegeLeeren();
 }
 function rechne() {
   if (!vorlage?.pro || handGeaendert) return;
@@ -149,6 +162,11 @@ $("#d-essen").addEventListener("close", () => {
     kcal: rund(zahl($("#de-kcal").value, 0, 20000)), eiweiss: rund(zahl($("#de-eiweiss").value, 0, 2000), 1),
     kh: rund(zahl($("#de-kh").value, 0, 2000), 1), fett: rund(zahl($("#de-fett").value, 0, 2000), 1), quelle: vorlage.quelle || "hand" };
   if (vorlage.code) eintrag.code = vorlage.code;
+  if (vorlage.bearbeiten) {                                  // bestehenden Eintrag ändern (Datum und Uhrzeit bleiben)
+    const werte = Object.assign({}, eintrag); delete werte.id; delete werte.zeit;
+    aktion({ typ: "essenAendern", id: vorlage.bearbeiten.id, werte });
+    return toast(`${name} geändert`);
+  }
   aktion({ typ: "essen", datum: heuteIso(), eintrag });
   vibrieren(25);
   toast(`${name} eingetragen`, () => aktion({ typ: "loeschen", id: eintrag.id }));
@@ -248,14 +266,15 @@ async function produktSuchen(code) {
   }
   zeigeProdukt(p, code);
 }
-function zeigeProdukt(p, code) {
+function zeigeProdukt(p, code) { eintragBogen(produktVorlage(p, code)); }
+function produktVorlage(p, code) {
   const e = p.fluessig ? "ml" : "g", hatWerte = p.kcal != null;
   const teile = [];
   if (hatWerte) teile.push(`Pro 100 ${e}: ${tausender(p.kcal)} kcal, ${zahlDe(p.eiweiss ?? 0)} g Eiweiß, ${zahlDe(p.kh ?? 0)} g KH, ${zahlDe(p.fett ?? 0)} g Fett.`);
   else teile.push("Für dieses Produkt sind keine Nährwerte hinterlegt – Werte von der Packung eintragen oder Nährwerttabelle fotografieren (Foto KI).");
   if (p.nutri && /^[a-e]$/.test(p.nutri)) teile.push(`Nutri-Score ${p.nutri.toUpperCase()}.`);
   if (p.zucker != null && p.zucker >= (p.fluessig ? 5 : 15)) teile.push(`Viel Zucker: ${zahlDe(p.zucker)} g pro 100 ${e}.`);
-  eintragBogen({ titel: p.name || "Produkt", name: [p.name, p.marke && !p.name.includes(p.marke) ? `(${p.marke})` : ""].filter(Boolean).join(" ") || `Produkt ${code}`,
+  return ({ titel: p.name || "Produkt", name: [p.name, p.marke && !p.name.includes(p.marke) ? `(${p.marke})` : ""].filter(Boolean).join(" ") || `Produkt ${code}`,
     menge: p.portion || (p.fluessig && p.packung && p.packung <= 1000 ? p.packung : 100), einheit: e, art: p.fluessig ? "trinken" : "essen",
     pro: hatWerte ? { kcal: p.kcal / 100, eiweiss: (p.eiweiss ?? 0) / 100, kh: (p.kh ?? 0) / 100, fett: (p.fett ?? 0) / 100 } : null,
     schnell: [[`Portion (${zahlDe(p.portion)} ${e})`, p.portion], [`100 ${e}`, 100], [`Packung (${zahlDe(p.packung)} ${e})`, p.packung]],
@@ -472,3 +491,200 @@ async function offSuchen() {
 }
 $("#btn-suche").onclick = sucheAuf;
 $("#su-zu").onclick = () => $("#d-suche").close();
+
+/* ================= Vorschläge beim Eintippen (Eintragen und Ändern) =================
+   Quellen: deine eigenen Einträge und Gerichte, die eingebaute Grundliste (lebensmittel.js, geht offline) und Open Food Facts. */
+const PORTIONSWOERTER = { flasche: "flasche", flaschen: "flasche", dose: "dose", dosen: "dose", glas: "glas", glaeser: "glas", tasse: "tasse", tassen: "tasse",
+  becher: "becher", scheibe: "scheibe", scheiben: "scheibe", stueck: "stueck", stuck: "stueck", kugel: "kugel", kugeln: "kugel", tuete: "tuete", tueten: "tuete",
+  tafel: "tafel", riegel: "riegel", portion: "portion", portionen: "portion", teller: "teller", mass: "mass", shot: "shot", schale: "schale", packung: "packung",
+  handvoll: "handvoll", paar: "paar", filet: "filet", el: "el", tl: "tl", halbe: "halbe" };
+const FUELLWOERTER = new Set(["mit", "und", "ohne", "von", "vom", "der", "die", "das", "dem", "den", "im", "in", "am", "zu", "zum", "auf", "aus", "kleine", "kleiner", "kleines", "grosse", "grosser", "grosses", "bisschen", "etwas", "noch"]);
+const ZAHLWOERTER = { ein: 1, eine: 1, einen: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, sechs: 6 };
+function anfrageLesen(text) {
+  let t = normal(text).replace(/(\d),(\d)/g, "$1.$2").replace(/\b(3|drei) im (weggla|weckla|weggle|brotla)\b/g, "dreiimweggla");
+  const a = { woerter: [], anzahl: 1, menge: null, einheit: null, portion: null };
+  t = t.replace(/(\d+(?:\.\d+)?)\s*(ml|l|liter|cl|g|gramm|kg)(?![a-z])/g, (_, z, e) => {
+    const n = parseFloat(z);
+    a.menge = e === "l" || e === "liter" || e === "kg" ? n * 1000 : e === "cl" ? n * 10 : n;
+    a.einheit = ["ml", "l", "liter", "cl"].includes(e) ? "ml" : "g"; return " ";
+  });
+  for (let w of t.split(/[^a-z0-9.]+/).filter(Boolean)) {
+    if (/^\d+$/.test(w) && +w >= 1 && +w <= 20) { a.anzahl = +w; continue; }
+    if (ZAHLWOERTER[w]) { a.anzahl = ZAHLWOERTER[w]; continue; }
+    if (PORTIONSWOERTER[w]) { a.portion = PORTIONSWOERTER[w]; continue; }
+    if (FUELLWOERTER.has(w) || w.length < 2) continue;
+    // zusammengesetzt, z. B. „colaflasche“ oder „flaschecola“ (aber nicht, wenn es das Wort so gibt, z. B. „schokoriegel“)
+    if (!listenWoerter().has(w)) for (const p of ["flasche", "dose", "glas", "tasse", "becher", "scheibe", "kugel", "tuete", "tafel", "riegel", "portion", "teller"]) {
+      if (w.length > p.length + 2 && (w.endsWith(p) || w.startsWith(p))) { a.portion = p; w = w.endsWith(p) ? w.slice(0, -p.length) : w.slice(p.length); break; }
+    }
+    a.woerter.push(w);
+  }
+  return a;
+}
+let LISTENWOERTER = null;
+function listenWoerter() {                                 // alle Namen und Stichwörter der Grundliste als einzelne Wörter
+  if (!LISTENWOERTER) { LISTENWOERTER = new Set(); for (const it of GRUNDLISTE) for (const w of normal(it.n + " " + it.a).split(/[^a-z0-9]+/)) if (w.length >= 3) LISTENWOERTER.add(w); }
+  return LISTENWOERTER;
+}
+// Grundliste durchsuchen, beste zuerst
+function listenTreffer(text, trinkenZuerst = false, max = 4) {
+  const a = anfrageLesen(text); if (!a.woerter.length || typeof GRUNDLISTE === "undefined") return [];
+  // Wort passt zu einem Stichwort: gleich, angefangen („scho“ → schokolade) oder als Teil eines zusammengesetzten Worts.
+  // Bei zusammengesetzten Wörtern zählt im Deutschen das Ende („Erdbeerjoghurt“ ist ein Joghurt, „Spezialsuppe“ kein Spezi);
+  // vorne nur, wenn der Rest selbst ein bekanntes Wort ist („Käsebrot“ = Käse + Brot).
+  const passt = (w, k) => k === w || (w.length >= 3 && k.startsWith(w)) || (k.length >= 4 && w.length > k.length &&
+    (w.endsWith(k) || (w.startsWith(k) && listenWoerter().has(w.slice(k.length)))));
+  // Mehrzahl und Endungen: „Brezeln“ → brezel, „Bananen“ → banane, „Eier“ → ei
+  const formen = w => [w, ...["en", "n", "s", "e", "er"].filter(e => w.length - e.length >= 2 && w.endsWith(e)).map(e => w.slice(0, -e.length))];
+  const out = [];
+  for (const it of GRUNDLISTE) {
+    const nameN = normal(it.n), nameW = nameN.split(/[^a-z0-9]+/).filter(Boolean), alle = [...nameW, ...normal(it.a).split(/[^a-z0-9]+/).filter(Boolean)];
+    let treffer = 0, punkte = 0;
+    for (const w0 of a.woerter) {
+      const fs = formen(w0), p = k => fs.some(w => passt(w, k));
+      if (!alle.some(p)) continue;
+      treffer++;
+      punkte += fs.some(w => alle.includes(w) || nameN.startsWith(w)) ? 3 : nameW.some(p) ? 2 : 1;
+    }
+    if (!treffer) continue;
+    out.push({ it, wert: treffer * 10 + punkte - nameN.length / 50 + (trinkenZuerst && it.t === "d" ? 1.5 : 0) - (it.v ? 2 : 0) });
+  }
+  return out.sort((x, y) => y.wert - x.wert).slice(0, max).map(({ it }) => listenVorschlag(it, a));
+}
+function listenVorschlag(it, a) {
+  const stueck = it.e === "Stück";
+  let menge, text;
+  if (a.menge && !stueck) { menge = a.menge * a.anzahl; text = `${zahlDe(menge)} ${it.e}`; }
+  else {
+    const p = (a.portion && it.p.find(([l]) => normal(l).includes(a.portion))) || it.p[0];
+    menge = p[1] * a.anzahl; text = (a.anzahl > 1 ? `${a.anzahl} × ` : "") + p[0];
+  }
+  const f = stueck ? 1 : 0.01;
+  return { art: "liste", name: it.n, info: `${text} · Richtwert`, kcal: Math.round(it.w[0] * f * menge), it, menge };
+}
+function listenVorlage(t) {
+  const it = t.it, f = it.e === "Stück" ? 1 : 0.01;
+  return { name: it.n, menge: t.menge, einheit: it.e, art: it.t === "d" ? "trinken" : "essen", quelle: "liste",
+    pro: { kcal: it.w[0] * f, eiweiss: it.w[1] * f, kh: it.w[2] * f, fett: it.w[3] * f }, schnell: it.p,
+    text: "Richtwert aus der App-Liste. Stimmt die Menge? Sonst einfach ändern – die Werte rechnen mit." };
+}
+
+let vorTimer = null, vorCtrl = null, vorLokal = [];
+const offVorCache = new Map();
+function vorschlaegeLeeren() {
+  clearTimeout(vorTimer); vorCtrl?.abort(); vorCtrl = null; vorLokal = [];
+  $("#de-vor").hidden = true; $("#de-vor-liste").innerHTML = ""; $("#de-vor-status").textContent = "";
+}
+function vorschlaegeZeigen(text) {
+  const q = String(text || "").trim(); clearTimeout(vorTimer); vorCtrl?.abort();
+  if (q.length < 2) return vorschlaegeLeeren();
+  const trinken = $("#de-trinken").checked, gesehen = new Set(), lokal = [];
+  const dazu = t => { const k = normal(t.name); if (gesehen.has(k)) return; gesehen.add(k); lokal.push(t); };
+  for (const t of eigeneTreffer(q)) if (t.art === "gericht" || (t.kcal ?? t.kcal100) > 0) dazu(t);
+  lokal.splice(3);
+  for (const t of listenTreffer(q, trinken)) dazu(t);
+  vorLokal = lokal;
+  const off = offVorCache.get(normal(q));
+  zeigeVorschlaege(off ? [...lokal, ...off] : lokal, q);
+  if (!off && q.length >= 3 && navigator.onLine !== false) {
+    $("#de-vor-status").innerHTML = '<span class="lade"></span>Suche auch bei Open Food Facts …';
+    vorTimer = setTimeout(() => offVorschlaege(q), 700);
+  } else $("#de-vor-status").textContent = "";
+}
+async function offVorschlaege(q) {
+  const ctrl = vorCtrl = new AbortController(), uhrAb = setTimeout(() => ctrl.abort(), 7000);
+  const felder = "code,product_name,product_name_de,generic_name,brands,nutriments,serving_quantity,product_quantity,product_quantity_unit,quantity,nutriscore_grade";
+  try {
+    const r = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&langs=de&page_size=12&fields=${felder}`, { signal: ctrl.signal });
+    if (!r.ok) throw new Error("netz");
+    const j = await r.json();
+    const liste = (j.hits || []).map(p => ({ p: produktNormal(p), code: p.code })).filter(x => x.p.name && x.code && x.p.kcal != null).slice(0, 4)
+      .map(x => ({ art: "produkt", name: x.p.name, info: [x.p.marke, x.p.menge, "Open Food Facts"].filter(Boolean).join(" · "), kcal100: x.p.kcal, p: x.p, code: x.code }));
+    offVorCache.set(normal(q), liste);
+    if (vorCtrl !== ctrl || normal($("#de-name").value.trim()) !== normal(q)) return;
+    const gesehen = new Set(vorLokal.map(t => normal(t.name)));
+    zeigeVorschlaege([...vorLokal, ...liste.filter(t => !gesehen.has(normal(t.name)))], q);
+    $("#de-vor-status").textContent = liste.length ? "" : "";
+  } catch {
+    if (vorCtrl === ctrl) $("#de-vor-status").textContent = vorLokal.length ? "" : "Keine Vorschläge – kcal bitte von der Packung eintragen.";
+  } finally { clearTimeout(uhrAb); if (vorCtrl === ctrl) vorCtrl = null; }
+}
+function zeigeVorschlaege(liste, q) {
+  const ki = !!laden("lz_gemini_key", "") && !vorlage?.bearbeiten;
+  const alle = ki ? [...liste, { art: "ki", name: "Mit KI schätzen lassen", info: `„${q}“ – Google Gemini schätzt kcal und Menge` }] : liste;
+  $("#de-vor").hidden = !alle.length;
+  $("#de-vor-liste").innerHTML = alle.map((t, i) => `<li><button type="button" data-v="${i}"><span class="n">${esc(t.name)}</span>
+    <span class="k">${t.kcal != null ? `${tausender(t.kcal)} kcal` : t.kcal100 != null ? `${tausender(t.kcal100)}<small style="display:inline;font-family:var(--text);font-weight:400"> /100</small>` : t.art === "ki" ? "🤖" : "–"}</span><small>${esc(t.info || "")}</small></button></li>`).join("");
+  $$("#de-vor-liste [data-v]").forEach(b => b.onclick = () => {
+    const t = alle[+b.dataset.v];
+    if (t.art === "liste") vorschlagUebernehmen(listenVorlage(t));
+    else if (t.art === "eintrag") vorschlagUebernehmen(vorlageAus(t.x));
+    else if (t.art === "gericht") vorschlagUebernehmen({ name: t.g.name, menge: 1, einheit: "Portion", pro: { kcal: t.g.kcal, eiweiss: t.g.eiweiss, kh: t.g.kh, fett: t.g.fett }, schnell: [["½ Portion", .5], ["1 Portion", 1], ["1½", 1.5], ["2 Portionen", 2]], quelle: "gericht" });
+    else if (t.art === "produkt") vorschlagUebernehmen(produktVorlage(t.p, t.code));
+    else if (t.art === "ki") { $("#d-essen").close(); kiAuf("text"); $("#ki-text").value = q; }
+  });
+}
+$("#de-name").addEventListener("input", () => vorschlaegeZeigen($("#de-name").value));
+$("#d-essen").addEventListener("close", vorschlaegeLeeren);
+
+/* ================= Einträge ändern und Kalorien nachtragen ================= */
+function essenFinden(id) {
+  for (const [datum, l] of Object.entries(D.essen)) { const x = l.find(e => e.id === id); if (x) return [datum, x]; }
+  return [null, null];
+}
+function eintragAendern(id) {
+  const [datum, x] = essenFinden(id); if (!x) return;
+  const ohne = !(x.kcal > 0);
+  eintragBogen({ titel: "Eintrag ändern", name: x.name, menge: x.menge, einheit: x.einheit, art: x.art, mahlzeit: x.mahlzeit, quelle: x.quelle, code: x.code,
+    kcal: x.kcal, eiweiss: x.eiweiss, kh: x.kh, fett: x.fett, bearbeiten: { id, datum }, vorschlagen: ohne,
+    text: ohne ? "Hier fehlen noch die Kalorien. Tipp einen Vorschlag an oder trag die Werte von der Packung ein." : "" });
+}
+// Diese Namen haben wirklich (fast) keine Kalorien und brauchen keinen Hinweis
+const OHNE_KCAL_OK = /\b(wasser|sprudel|mineral|tee|kaffee|espresso|zero|light|sugarfree|zuckerfrei)\b/;
+function ohneKalorien(tage = 14) {
+  const out = [];
+  for (let i = 0; i < tage; i++) {
+    const datum = plusTage(heuteIso(), -i);
+    for (const x of D.essen[datum] || []) if (!istWasser(x) && !(x.kcal > 0) && !OHNE_KCAL_OK.test(normal(x.name))) out.push([datum, x]);
+  }
+  return out;
+}
+// Vorschlag für einen alten Eintrag ohne kcal: erst gleicher Name aus deinen Einträgen, dann die Grundliste
+function vorschlagFuer(x) {
+  const n = normal(x.name), werte = (q, f) => ({ kcal: rund((Number(q.kcal) || 0) * f), eiweiss: rund((Number(q.eiweiss) || 0) * f, 1), kh: rund((Number(q.kh) || 0) * f, 1), fett: rund((Number(q.fett) || 0) * f, 1) });
+  for (const l of Object.values(D.essen)) for (const y of l)
+    if (y !== x && y.kcal > 0 && normal(y.name) === n && y.einheit === x.einheit && y.menge > 0)
+      return Object.assign(werte(y, (x.menge || y.menge) / y.menge), { info: `wie dein früherer Eintrag (${zahlDe(x.menge || y.menge)} ${x.einheit})` });
+  const t = listenTreffer(x.name, x.art === "trinken", 1)[0]; if (!t) return null;
+  const it = t.it, stueck = it.e === "Stück", xStk = x.einheit === "Stück" || x.einheit === "Portion", a = anfrageLesen(x.name);
+  const standard = x.einheit === "g" && x.menge === 100 && it.e === "ml";      // „Von Hand“ ohne Menge geändert
+  let menge = t.menge, text = t.info.replace(" · Richtwert", "");
+  if (!stueck && !xStk && x.menge > 0 && !a.portion && !standard) { menge = x.menge; text = `${zahlDe(menge)} ${it.e}`; }
+  else if (stueck && xStk && x.menge > 0) { menge = x.menge; text = `${zahlDe(menge)} Stück`; }
+  else if (!stueck && xStk && x.menge > 1 && a.anzahl === 1) { menge = t.menge * x.menge; text = `${zahlDe(x.menge)} × ${text}`; }
+  const f = (stueck ? 1 : 0.01) * menge;
+  const v = { kcal: Math.round(it.w[0] * f), eiweiss: rund(it.w[1] * f, 1), kh: rund(it.w[2] * f, 1), fett: rund(it.w[3] * f, 1), info: `${it.n}, ${text} · Richtwert` };
+  if (menge !== x.menge || it.e !== x.einheit) { v.menge = menge; v.einheit = it.e; }
+  return v;
+}
+function vorschlagEintragen(id, v) {
+  const werte = { kcal: v.kcal, eiweiss: v.eiweiss, kh: v.kh, fett: v.fett };
+  if (v.menge != null) { werte.menge = v.menge; werte.einheit = v.einheit; }
+  aktion({ typ: "essenAendern", id, werte });
+}
+RENDER.push(function zeichneOhneKalorien() {
+  const liste = ohneKalorien(), box = $("#block-ohne-kcal");
+  box.hidden = !liste.length; if (!liste.length) return;
+  const vor = liste.map(([, x]) => vorschlagFuer(x)), mitVor = vor.filter(Boolean).length;
+  $("#ohne-kcal-titel").textContent = `${liste.length} ${liste.length === 1 ? "Eintrag" : "Einträge"} ohne Kalorien`;
+  $("#ohne-kcal-alle").hidden = mitVor < 2;
+  $("#ohne-kcal").innerHTML = liste.map(([datum, x], i) => `<li><span class="name" role="button" tabindex="0" data-aendern="${esc(x.id)}">${esc(x.name)}
+      <small>${datum === heuteIso() ? "heute" : datumDe(datum)} · ${zahlDe(x.menge)} ${esc(x.einheit)}${vor[i] ? ` · Vorschlag: ${esc(vor[i].info)}` : " · kein Vorschlag, antippen zum Eintragen"}</small></span>
+      ${vor[i] ? `<button class="knopf-klein" data-uebernehmen="${i}">${tausender(vor[i].kcal)} kcal</button>` : ""}</li>`).join("");
+  $$("#ohne-kcal [data-aendern]").forEach(el => { el.onclick = () => eintragAendern(el.dataset.aendern); el.onkeydown = e => { if (e.key === "Enter") eintragAendern(el.dataset.aendern); }; });
+  $$("#ohne-kcal [data-uebernehmen]").forEach(b => b.onclick = () => { const i = +b.dataset.uebernehmen; vorschlagEintragen(liste[i][1].id, vor[i]); toast(`${liste[i][1].name}: ${tausender(vor[i].kcal)} kcal eingetragen`); });
+  $("#ohne-kcal-alle").onclick = () => {
+    let n = 0; liste.forEach(([, x], i) => { if (vor[i]) { vorschlagEintragen(x.id, vor[i]); n++; } });
+    toast(`${n} Einträge ergänzt`);
+  };
+});

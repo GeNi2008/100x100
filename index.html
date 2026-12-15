@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.15-2">
+<link rel="stylesheet" href="style.css?v=2026.12.15-3">
 </head>
 <body data-tab="heute">
 
@@ -125,6 +125,12 @@
     <div class="block" id="block-zuletzt">
       <p class="block-titel">Schnell nochmal</p>
       <div class="chips" id="zuletzt"></div>
+    </div>
+
+    <div class="block ohnekcal" id="block-ohne-kcal" hidden>
+      <div class="kopfzeile"><p class="block-titel" id="ohne-kcal-titel" style="margin:0">Ohne Kalorien</p><button class="textknopf" id="ohne-kcal-alle">Alle übernehmen</button></div>
+      <p class="leise klein" style="margin:4px 0 0">Antippen zum Ändern, Zahl antippen übernimmt den Vorschlag.</p>
+      <ul class="saetze" id="ohne-kcal"></ul>
     </div>
 
     <div id="mahlzeiten"></div>
@@ -395,7 +401,12 @@
   <h2 id="de-titel">Eintragen</h2>
   <p class="leise" id="de-text"></p>
   <div class="feldgitter">
-    <label style="grid-column:1/-1">Name<input id="de-name" maxlength="80" required></label>
+    <label style="grid-column:1/-1">Name<input id="de-name" maxlength="80" required autocomplete="off" placeholder="z. B. Flasche Cola, Döner, 2 Brezeln"></label>
+    <div id="de-vor" class="vorschlaege" style="grid-column:1/-1" hidden>
+      <p class="leise klein" style="margin:0">Vorschläge – antippen übernimmt Menge und Kalorien</p>
+      <ul class="treffer" id="de-vor-liste"></ul>
+      <p class="leise klein" id="de-vor-status" style="margin:4px 0 0"></p>
+    </div>
     <label>Menge<input id="de-menge" type="number" inputmode="decimal" min="0" step="any"></label>
     <label>Einheit<select id="de-einheit"><option value="g">g</option><option value="ml">ml</option><option value="Stück">Stück</option><option value="Portion">Portion</option></select></label>
     <label style="grid-column:1/-1">Mahlzeit<select id="de-mahlzeit"><option value="fruehstueck">Frühstück</option><option value="mittag">Mittagessen</option><option value="abend">Abendessen</option><option value="snack">Snacks</option></select></label>
@@ -572,7 +583,7 @@
 <!-- ================= WAS IST NEU ================= -->
 <dialog id="d-neu"><div class="bogen">
   <h2>Neu in der App</h2>
-  <p class="leise" style="margin:0 0 6px">Ideen aus Duolingo, Apple Fitness, Hevy, MacroFactor, Oura und Loop – für deine 100 Tage.</p>
+  <p class="leise" style="margin:0 0 6px">Das ist dazugekommen, seit du die App zuletzt offen hattest.</p>
   <ul class="neuliste" id="neu-liste"></ul>
   <div class="knoepfe"><button class="knopf haupt" id="neu-zu">Los geht's</button></div>
 </div></dialog>
@@ -582,12 +593,13 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.15-2"></script>
-<script src="essen.js?v=2026.12.15-2"></script>
-<script src="koerper.js?v=2026.12.15-2"></script>
-<script src="verlauf.js?v=2026.12.15-2"></script>
-<script src="motivation.js?v=2026.12.15-2"></script>
-<script src="workout.js?v=2026.12.15-2"></script>
+<script src="app.js?v=2026.12.15-3"></script>
+<script src="lebensmittel.js?v=2026.12.15-3"></script>
+<script src="essen.js?v=2026.12.15-3"></script>
+<script src="koerper.js?v=2026.12.15-3"></script>
+<script src="verlauf.js?v=2026.12.15-3"></script>
+<script src="motivation.js?v=2026.12.15-3"></script>
+<script src="workout.js?v=2026.12.15-3"></script>
 <script>start();</script>
 </body>
 </html>

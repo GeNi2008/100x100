@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.15-2";
+const APP_VERSION = "2026.12.15-3";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -127,6 +127,7 @@ function wendeAn(d, a) {
     case "uebung": tag("uebungen", a.datum).push({ id: a.id, typ: a.uebung, n: a.n, zeit: a.zeit, quelle: a.quelle || "" }); break;
     case "test": d.tests.push({ id: a.id, datum: a.datum, n: a.n }); d.tests.sort((x, y) => x.datum.localeCompare(y.datum)); break;
     case "essen": tag("essen", a.datum).push(a.eintrag); tag("essen", a.datum).sort((x, y) => (x.zeit || "").localeCompare(y.zeit || "")); break;
+    case "essenAendern": for (const l of Object.values(d.essen)) { const x = l.find(e => e.id === a.id); if (x) { Object.assign(x, a.werte); break; } } break;
     case "gericht": d.gerichte = d.gerichte.filter(g => g.id !== a.gericht.id); d.gerichte.push(a.gericht); break;
     case "loeschen": loescheAusDaten(d, a.id); break;
     case "pause": {
@@ -728,21 +729,32 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
-  ["🤖", "Android-App mit Health Connect", "Unter ⚙ gibt es 100 × 100 als App – sie holt Schlaf und Schritte automatisch aus Samsung Health."],
-  ["📱", "Kamera zählt jetzt auch von vorne", "Handy ca. 1 m vor den Kopf auf den Boden stellen – die App erkennt selbst, ob sie von vorne oder von der Seite filmt."],
-  ["❄", "Joker für deine Serie", "Alle 7 geschafften Tage am Stück bekommst du einen Joker (höchstens 2). Fehlt mal ein Tag, rettet er automatisch deine Serie."],
-  ["⭕", "Tagesringe", "Liegestütze, Trinken und Eiweiß als Ringe auf der Startseite. Alle zu: +10 XP."],
-  ["✅", "Wochen-Quests", "Jeden Montag drei neue Aufgaben, je 50 XP."],
-  ["🏅", "Abzeichen", "19 Stück zum Sammeln – vom Frühaufsteher bis zur perfekten Woche."],
-  ["⏱️", "Workouts", "EMOM (jede Minute ein Satz) und „100 auf Zeit“ mit Pausenregel."],
-  ["📏", "Kamera achtet auf die Haltung", "Sagt Bescheid, wenn die Hüfte durchhängt oder der Po zu hoch ist, und misst dein Tempo."],
-  ["😴", "Tagesform", "Aus Schlaf und Energie – zeigt, ob heute ein guter Tag für den Max-Test ist."],
-  ["🔍", "Lebensmittel suchen", "Nach Namen bei Open Food Facts und in deinen eigenen Einträgen."],
-  ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst."],
-  ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt."],
+  ["🍽️", "Kalorien-Vorschläge beim Eintippen", "Schreib z. B. „Flasche Cola“ oder „2 Brezeln“ – die App schlägt Menge und Kalorien vor. Antippen übernimmt alles.", "2026.12.15-3"],
+  ["✏️", "Einträge ändern und Kalorien nachtragen", "Tipp einen Essens-Eintrag an, um ihn zu ändern. Einträge ohne Kalorien zeigt die App oben mit Vorschlag zum Übernehmen.", "2026.12.15-3"],
+  ["🤖", "Android-App mit Health Connect", "Unter ⚙ gibt es 100 × 100 als App – sie holt Schlaf und Schritte automatisch aus Samsung Health.", "2026.12.14-4"],
+  ["📱", "Kamera zählt jetzt auch von vorne", "Handy ca. 1 m vor den Kopf auf den Boden stellen – die App erkennt selbst, ob sie von vorne oder von der Seite filmt.", "2026.12.14-3"],
+  ["❄", "Joker für deine Serie", "Alle 7 geschafften Tage am Stück bekommst du einen Joker (höchstens 2). Fehlt mal ein Tag, rettet er automatisch deine Serie.", "2026.12.14-2"],
+  ["⭕", "Tagesringe", "Liegestütze, Trinken und Eiweiß als Ringe auf der Startseite. Alle zu: +10 XP.", "2026.12.14-2"],
+  ["✅", "Wochen-Quests", "Jeden Montag drei neue Aufgaben, je 50 XP.", "2026.12.14-2"],
+  ["🏅", "Abzeichen", "19 Stück zum Sammeln – vom Frühaufsteher bis zur perfekten Woche.", "2026.12.14-2"],
+  ["⏱️", "Workouts", "EMOM (jede Minute ein Satz) und „100 auf Zeit“ mit Pausenregel.", "2026.12.14-2"],
+  ["📏", "Kamera achtet auf die Haltung", "Sagt Bescheid, wenn die Hüfte durchhängt oder der Po zu hoch ist, und misst dein Tempo.", "2026.12.14-2"],
+  ["😴", "Tagesform", "Aus Schlaf und Energie – zeigt, ob heute ein guter Tag für den Max-Test ist.", "2026.12.14-2"],
+  ["🔍", "Lebensmittel suchen", "Nach Namen bei Open Food Facts und in deinen eigenen Einträgen.", "2026.12.14-2"],
+  ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
+  ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-function neuigkeitenZeigen() {
-  $("#neu-liste").innerHTML = NEUIGKEITEN.map(([i, t, x]) => `<li><span class="ic">${i}</span><span><b>${esc(t)}</b>${esc(x)}</span></li>`).join("");
+// Versionen vergleichen: "2026.12.15-3" → [2026, 12, 15, 3]
+const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
+function versionNeuer(a, b) {
+  const x = versionTeile(a), y = versionTeile(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+  return false;
+}
+// Nur zeigen, was seit der zuletzt gesehenen Version dazugekommen ist
+const neuSeit = gesehen => NEUIGKEITEN.filter(n => !gesehen || versionNeuer(n[3], gesehen));
+function neuigkeitenZeigen(liste) {
+  $("#neu-liste").innerHTML = liste.map(([i, t, x]) => `<li><span class="ic">${i}</span><span><b>${esc(t)}</b>${esc(x)}</span></li>`).join("");
   oeffne("#d-neu"); merken("lz_version", APP_VERSION);
 }
 $("#neu-zu").onclick = () => $("#d-neu").close();
@@ -779,7 +791,10 @@ function start() {
   $("#e-android").hidden = !!NATIV || !/Android/i.test(navigator.userAgent);
   const gesehen = laden("lz_version", null);
   const kannteApp = HATTE_DATEN || !!navigator.serviceWorker?.controller;   // schon mal geöffnet (alter Service Worker aktiv)?
-  if (gesehen !== APP_VERSION) { if (kannteApp) setTimeout(neuigkeitenZeigen, 600); else merken("lz_version", APP_VERSION); }
+  if (gesehen !== APP_VERSION) {
+    const neu = kannteApp ? neuSeit(gesehen) : [];
+    if (neu.length) setTimeout(() => neuigkeitenZeigen(neu), 600); else merken("lz_version", APP_VERSION);
+  }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   const p = new URLSearchParams(location.search).get("aktion");
   if (p === "kamera") kameraAuf("liegestuetz");

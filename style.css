@@ -464,3 +464,11 @@ details.mehr summary { cursor:pointer; color:var(--kreide-2); padding:6px 0; }
   .serie { font-size:24px; } .lvl { font-size:16px; padding:2px 7px; }
   main { padding:0 14px; }
 }
+
+/* ---------- Kalorien-Vorschläge und Einträge ohne kcal */
+.vorschlaege { border:1.5px solid var(--linie); border-radius:var(--r); padding:8px 12px 6px; background:var(--tafel); }
+.vorschlaege .treffer li:last-child button { border-bottom:0; }
+.saetze .name[role="button"] { cursor:pointer; }
+.saetze .kc.fehlt { color:var(--band); }
+.ohnekcal { border:1.5px dashed var(--band); border-radius:var(--r); padding:12px 14px; }
+.knopf-klein { border:1.5px solid var(--band); background:none; color:var(--band); border-radius:18px; padding:6px 12px; font-weight:600; white-space:nowrap; }

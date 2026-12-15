@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.15-3";
+const APP_VERSION = "2026.12.15-4";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -56,6 +56,8 @@ const EXTRA = {
   kniebeuge: { name: "Kniebeugen", einheit: "", kamera: true, xp: 0.5 },
   situp: { name: "Sit-ups", einheit: "", kamera: true, xp: 0.5 },
   plank: { name: "Plank", einheit: "s", kamera: false, xp: 0.1 },
+  klimmzug: { name: "Klimmzüge", einheit: "", kamera: false, xp: 1.5, satz: true },
+  rudern: { name: "Rudern (Tisch)", einheit: "", kamera: false, xp: 0.7, satz: true },
 };
 const KATALOG = [
   ["tage", 1, "Tag 1", "Der erste Tag ist geschafft. Der schwerste Schritt."],
@@ -353,11 +355,15 @@ RENDER.push(function zeichneTraining(vorher) {
     const anz = k === "plank" ? uhr(n) : n;
     return `<div class="uebung"><span class="name">${u.name}<small>${k === "plank" ? "Zeit heute" : "heute"}</small></span>
       <span class="zahl">${anz}</span>
-      <span style="display:flex;gap:6px">${u.kamera ? `<button class="gelb" data-kamera="${k}">Kamera</button><button data-plus-u="${k}">+10</button>` : `<button class="gelb" data-plank>Timer</button>`}</span></div>`;
+      <span style="display:flex;gap:6px">${u.kamera ? `<button class="gelb" data-kamera="${k}">Kamera</button><button data-plus-u="${k}">+10</button>` : u.satz ? `<button class="gelb" data-satz-u="${k}">Satz eintragen</button>` : `<button class="gelb" data-plank>Timer</button>`}</span></div>`;
   }).join("");
   $$("[data-kamera]").forEach(b => b.onclick = () => kameraAuf(b.dataset.kamera));
   $$("[data-plus-u]").forEach(b => b.onclick = () => uebungSpeichern(b.dataset.plusU, 10, "hand"));
   $$("[data-plank]").forEach(b => b.onclick = plankAuf);
+  $$("[data-satz-u]").forEach(b => b.onclick = () => {                // Klimmzüge, Rudern: ein Satz = ein Eintrag (zählt für den Bestwert)
+    const k = b.dataset.satzU, n = parseInt(prompt(`Wie viele ${EXTRA[k].name} am Stück?`, "") || "", 10);
+    if (n >= 1 && n <= 500) uebungSpeichern(k, n, "hand"); else if (n) toast("Bitte eine Zahl zwischen 1 und 500");
+  });
 
   zeigeSaetze($("#heute-saetze"), h.saetze, "Noch kein Satz. Tipp oben auf einen Plan oder lass die Kamera zählen.");
   $("#btn-pause-heute").textContent = h.pause ? "Pause für heute aufheben" : "Heute krank oder verletzt?";
@@ -715,6 +721,7 @@ function obsidianText() {
     "| Fortschritt | |", "|---|---|",
     `| **Tag** | ${a.tagNr} von ${a.dauer} |`, `| **Geschafft** | ${a.geschafft} Tage |`, `| **Serie** | 🔥 ${a.serie} (Rekord ${a.besteSerie}) |`,
     `| **Gesamt** | ${tausender(a.gesamt)} von ${tausender(a.zielGesamt)} |`, `| **Bester Satz** | ${a.besterSatz || "–"} |`, `| **Level** | ${x.level} (${x.rang}, ${tausender(x.xp)} XP) |`,
+    `| **Körper-Rang** | ${typeof rangAuswertung === "function" ? rangAuswertung(D).gesamt.text : "–"} |`,
     `| **Gewohnheit** | ${Math.round(a.gewohnheit * 100)} % |`, `| **Joker** | ${a.joker} übrig, ${a.jokerGenutzt}× genutzt |`,
     `| **Abzeichen** | ${typeof abzeichen === "function" ? ABZEICHEN.filter(z => abzeichen(D)[z.id]).map(z => `${z.icon} ${z.name}`).join(", ") || "noch keine" : "–"} |`,
     `| **Ziel erreicht** | ${a.ende ? datumLang(a.ende) : "geschafft 🏆"} |`, "",
@@ -729,6 +736,8 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["🏅", "Körper-Rang mit Muskel-Figur", "Unter Verlauf: Jeder Muskel hat einen Rang von Holz bis Titan – aus deinem besten Satz und wie viel du pro Woche trainierst. Muskel antippen zeigt, was bis zum nächsten Rang fehlt.", "2026.12.15-4"],
+  ["🧗", "Klimmzüge und Rudern", "Neu unter Weitere Übungen – für Rücken und Bizeps, die bei Liegestützen fast nichts abbekommen.", "2026.12.15-4"],
   ["🍽️", "Kalorien-Vorschläge beim Eintippen", "Schreib z. B. „Flasche Cola“ oder „2 Brezeln“ – die App schlägt Menge und Kalorien vor. Antippen übernimmt alles.", "2026.12.15-3"],
   ["✏️", "Einträge ändern und Kalorien nachtragen", "Tipp einen Essens-Eintrag an, um ihn zu ändern. Einträge ohne Kalorien zeigt die App oben mit Vorschlag zum Übernehmen.", "2026.12.15-3"],
   ["🤖", "Android-App mit Health Connect", "Unter ⚙ gibt es 100 × 100 als App – sie holt Schlaf und Schritte automatisch aus Samsung Health.", "2026.12.14-4"],
@@ -744,7 +753,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.15-3" → [2026, 12, 15, 3]
+// Versionen vergleichen: "2026.12.15-4" → [2026, 12, 15, 4]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);

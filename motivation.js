@@ -251,7 +251,7 @@ RENDER.push(function zeichneMotivationVerlauf() {
   const proz = Math.round(a.gewohnheit * 100);
   $("#gewohnheit").innerHTML = `<div class="kopfzeile"><h3>Gewohnheit</h3><span class="gross2">${proz} %</span></div>
     <div class="balken"><i style="width:${proz}%"></i></div>
-    <p class="leise klein">Wächst mit jedem geschafften Tag und sinkt bei Ausfällen nur langsam – ein einzelner verpasster Tag wirft dich nicht auf null zurück (Rechnung wie bei Loop Habit Tracker).</p>
+    <details class="info"><summary>Wie wird das gerechnet?</summary><p class="leise klein">Wächst mit jedem geschafften Tag und sinkt bei Ausfällen nur langsam – ein einzelner verpasster Tag wirft dich nicht auf null zurück (Rechnung wie bei Loop Habit Tracker).</p></details>
     <p class="klein" style="margin:8px 0 0">❄ <b>Joker: ${a.joker} von ${JOKER_MAX}</b> <span class="leise">· alle ${JOKER_ALLE} geschafften Tage am Stück gibt es einen. Fehlt ein Tag, rettet er automatisch die Serie${a.jokerGenutzt ? ` (schon ${a.jokerGenutzt}× passiert)` : ""}.</span></p>`;
 
   const tage = [...Array(7)].map((_, i) => plusTage(heute, i - 6));

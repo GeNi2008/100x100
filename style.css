@@ -498,3 +498,129 @@ details.mehr summary { cursor:pointer; color:var(--kreide-2); padding:6px 0; }
 .rangerklaerung { margin-top:12px; font-size:14px; color:var(--kreide-2); }
 .rangerklaerung summary { cursor:pointer; color:var(--kreide); font-weight:600; }
 .figur .muskel.leer { stroke:var(--kreide-3); stroke-dasharray:3 2; }
+
+/* =================================================================
+   Aufbau 2026-12: Unter-Reiter, Einstellungs-Menü, Tipps, Wochenstreifen, Themen
+   ================================================================= */
+.panel > .u-weg { display:none !important; }
+.unterreiter { position:sticky; top:0; z-index:30; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none;
+  margin:0 -18px 6px; padding:8px 18px 10px; background:var(--tafel); }
+.unterreiter::-webkit-scrollbar { display:none; }
+.unterreiter button { flex:none; display:flex; align-items:center; gap:6px; border:1.5px solid var(--linie); background:var(--tafel-2); color:var(--kreide-2);
+  border-radius:20px; padding:7px 13px; font-weight:600; font-size:14px; white-space:nowrap; }
+.unterreiter button .ic { font-size:15px; line-height:1; }
+.unterreiter button[aria-selected="true"] { background:var(--band); color:var(--band-text); border-color:var(--band); }
+#p-essen > h2[data-u], #p-koerper > h2[data-u] { display:none; }
+
+/* Sätze antippen zum Ändern */
+.saetze button.n { background:none; border:0; padding:0; color:inherit; text-align:left; cursor:pointer; text-decoration:underline dotted var(--kreide-3); text-underline-offset:4px; }
+
+/* Wochenstreifen */
+.wochenstreifen { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; margin:10px 0 2px; max-width:420px; }
+.wochenstreifen button { background:none; border:0; padding:0; display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--kreide-2); }
+.wochenstreifen .kreis { position:relative; width:36px; height:36px; border-radius:50%; border:2px solid var(--linie); display:grid; place-items:center; }
+.wochenstreifen .kreis b { font-family:var(--display); font-weight:800; font-size:15px; color:var(--kreide); position:relative; }
+.wochenstreifen .kreis svg { position:absolute; inset:-2px; width:36px; height:36px; transform:rotate(-90deg); }
+.wochenstreifen .kreis circle { fill:none; stroke:var(--band); stroke-width:3; stroke-linecap:round; }
+.wochenstreifen small { font-size:12px; }
+.wochenstreifen .ok .kreis { background:var(--band); border-color:var(--band); } .wochenstreifen .ok .kreis b { color:var(--band-text); }
+.wochenstreifen .weg .kreis { border-color:rgba(232,96,74,.55); } .wochenstreifen .weg .kreis b { color:var(--rot); font-size:13px; }
+.wochenstreifen .pause .kreis, .wochenstreifen .joker .kreis { border-style:dashed; border-color:var(--blau); } .wochenstreifen .joker .kreis b, .wochenstreifen .pause .kreis b { color:var(--blau); }
+.wochenstreifen .heute small { color:var(--kreide); font-weight:600; }
+.wochenstreifen .heute:not(.ok) .kreis { border-color:var(--kreide-2); }
+.wochenstreifen .leer { opacity:.45; }
+
+/* Einstellungen als Menü */
+.einst-kopf { display:flex; align-items:center; gap:6px; }
+.einst-kopf h2 { margin:0; }
+.einst-zurueck { background:none; border:0; font-size:34px; line-height:1; padding:0 8px 4px 0; color:var(--kreide); }
+.einst-menue { list-style:none; margin:10px 0 0; padding:0; }
+.einst-menue li + li { border-top:1px dashed var(--linie); }
+.einst-menue button { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:none; border:0; padding:12px 0; color:var(--kreide); }
+.einst-menue .ic { width:38px; height:38px; flex:none; border-radius:10px; background:var(--tafel-3); display:grid; place-items:center; font-size:19px; }
+.einst-menue .t { flex:1; min-width:0; font-weight:600; font-size:16px; }
+.einst-menue .t small { display:block; font-weight:400; font-size:13px; color:var(--kreide-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.einst-menue .pf, .tipp .pf { color:var(--kreide-3); font-size:24px; line-height:1; }
+.einst-seite { margin-top:8px; }
+.einst-seite > h3:first-child { margin-top:8px; }
+.einst-info { margin:0 0 4px; }
+
+/* Tipps zum Aufklappen */
+#p-tipps details.tipp { background:var(--tafel-2); border-radius:var(--r); margin:0 0 8px; max-width:720px; }
+#p-tipps details.tipp > summary { list-style:none; display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer; font-weight:600; font-size:17px; }
+#p-tipps details.tipp > summary::-webkit-details-marker { display:none; }
+#p-tipps details.tipp > summary .ic { width:36px; height:36px; flex:none; border-radius:10px; background:var(--tafel-3); display:grid; place-items:center; font-size:18px; }
+#p-tipps details.tipp > summary .t { flex:1; }
+#p-tipps details.tipp[open] > summary .pf { transform:rotate(90deg); }
+#p-tipps details.tipp > :not(summary) { margin-left:16px; margin-right:16px; }
+#p-tipps details.tipp > :last-child { padding-bottom:14px; }
+.bild { display:block; width:100%; max-width:440px; margin:4px 0 10px; }
+.bild text { font-family:var(--text); font-size:11px; fill:var(--kreide-2); }
+.bild .koerper { stroke:var(--kreide); stroke-width:6; stroke-linecap:round; stroke-linejoin:round; fill:none; }
+.bild .kopf { fill:var(--kreide); }
+.bild .boden { stroke:var(--kreide-3); stroke-width:1.5; }
+.bild .linie { stroke:var(--band); stroke-width:2; stroke-dasharray:5 4; fill:none; }
+.bild .gut { fill:#7fd18b; font-weight:600; font-size:13px; } .bild .schlecht { fill:var(--rot); font-weight:600; font-size:13px; }
+.bild .handy { fill:var(--tafel-3); stroke:var(--kreide); stroke-width:2; }
+.bild .blick { fill:var(--band); opacity:.13; stroke:var(--band); stroke-width:1; stroke-dasharray:3 3; }
+
+/* Ausblenden über Einstellungen */
+body.schlicht #lvl, body.schlicht #levelkarte, body.schlicht #quests, body.schlicht #abzeichen,
+body.schlicht #p-tage > .kopfzeile[data-u="erfolge"] { display:none !important; }
+body.ohne-striche .tafel { display:none; }
+body.ohne-vergleich #vergleich, body.ohne-hinweis #hinweis, body.ohne-woche #wochenstreifen { display:none !important; }
+html.ruhig *, html.ruhig *::before, html.ruhig *::after { animation-duration:0s !important; animation-delay:0s !important; transition:none !important; }
+
+/* ---------- Thema „Papier“ (hell) */
+html[data-thema="hell"] {
+  --tafel:#f3f0e7; --tafel-2:#fffdf8; --tafel-3:#e6e1d4;
+  --linie:rgba(31,46,43,.16); --kreide:#1f2e2b; --kreide-2:#4c5f59; --kreide-3:#7d8e88;
+  --rot:#cf4a35; --blau:#2f78b5;
+}
+html[data-thema="hell"] body { color-scheme:light; }
+html[data-thema="hell"] svg [fill="#6f827b"], html[data-thema="hell"] svg [fill="#a9b8b1"] { fill:var(--kreide-2); }
+html[data-thema="hell"] svg [stroke="#eceee4"], html[data-thema="hell"] svg [stroke="#a9b8b1"] { stroke:var(--kreide); }
+html[data-thema="hell"] svg [fill="#eceee4"] { fill:var(--kreide); }
+html[data-thema="hell"] svg [stroke="rgba(236,238,228,.12)"], html[data-thema="hell"] svg [stroke="rgba(236,238,228,.2)"] { stroke:rgba(31,46,43,.14); }
+html[data-thema="hell"] #striche path, html[data-thema="hell"] #kringel path { stroke:var(--kreide); }
+html[data-thema="hell"] .figur .neutral { fill:#d9d3c4; stroke:#b5ad9b; }
+html[data-thema="hell"] .figur .muskel { stroke:rgba(31,46,43,.45); }
+html[data-thema="hell"] .figur .muskel.gewaehlt { stroke:#1f2e2b; }
+html[data-thema="hell"] dialog::backdrop { background:rgba(31,46,43,.45); }
+html[data-thema="hell"] .bild .gut { fill:#2e9a4e; }
+/* ---------- Thema „Schwarz“ (OLED) */
+html[data-thema="schwarz"] { --tafel:#000; --tafel-2:#111614; --tafel-3:#1d2522; --linie:rgba(236,238,228,.14); }
+/* Kalorien-Karte mit Ring, kompakte Knöpfe */
+.kcalkarte { display:grid; grid-template-columns:104px minmax(0, 1fr); gap:14px; align-items:center; margin-top:4px; }
+.kcalring { position:relative; width:104px; height:104px; }
+.kcalring svg { width:104px; height:104px; transform:rotate(-90deg); }
+.kcalring circle { fill:none; stroke-width:11; }
+.kcalring .spur { stroke:var(--tafel-3); }
+.kcalring .wert { stroke:var(--band); stroke-linecap:round; transition:stroke-dasharray .5s ease; }
+.kcalring .wert.drueber { stroke:var(--rot); }
+.kcalring > span { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; line-height:1.05; }
+.kcalring > span b { font-family:var(--display); font-weight:800; font-size:22px; }
+.kcalring > span small { font-size:12px; color:var(--kreide-2); }
+.kcalteil .kcalzeile { margin-top:0; }
+.kcalteil .makros { margin-top:8px; gap:10px; }
+.kcalteil .makros dd { font-size:20px; }
+.mbalken { display:block; height:4px; border-radius:2px; background:var(--tafel-3); margin-top:4px; overflow:hidden; }
+.mbalken b { display:block; height:100%; border-radius:2px; }
+.tropfen { margin-left:auto; font-size:22px; }
+.wasser button { padding:10px 8px; }
+.wasser button b { display:inline; font-size:19px; margin-right:3px; }
+.aktionen.kompakt { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
+.aktionen.kompakt button { display:flex; flex-direction:column; align-items:center; text-align:center; gap:2px; padding:10px 4px; font-weight:600; font-size:14px; }
+.aktionen.kompakt button .ic { font-size:20px; line-height:1.1; }
+.aktionen.kompakt button small { font-size:11.5px; }
+.mahlzeit .aktion .textknopf { font-size:13px; }
+.mahlzeit { margin-top:16px; }
+details.info { margin-top:6px; }
+details.info > summary { cursor:pointer; color:var(--kreide-2); font-size:14px; list-style:none; }
+details.info > summary::-webkit-details-marker { display:none; }
+details.info > summary::before { content:"ⓘ "; }
+details.info > p { margin:4px 0 0; }
+/* Untere Leiste mit Symbolen */
+nav button { display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 0 10px; font-size:12.5px; }
+nav button svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+nav button[aria-selected="true"] svg { stroke:var(--band); }

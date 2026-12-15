@@ -188,8 +188,8 @@ function muskelDetail(m, a) {
   const z = [];
   if (r.index < 0) {
     z.push(m.id === "ruecken" || m.id === "bizeps"
-      ? "Noch nicht trainiert. Liegestütze treffen Rücken und Bizeps kaum. Trag unter Training → Weitere Übungen Klimmzüge oder Rudern unter dem Tisch ein – das ist auch der beste Ausgleich zu den vielen Liegestützen."
-      : `Noch nicht trainiert. Trag unter Training → Weitere Übungen ${m.id === "bauch" ? "Sit-ups oder Plank" : "Kniebeugen"} ein.`);
+      ? "Noch nicht trainiert. Liegestütze treffen Rücken und Bizeps kaum. Trag unter Training → Übungen Klimmzüge oder Rudern unter dem Tisch ein – das ist auch der beste Ausgleich zu den vielen Liegestützen."
+      : `Noch nicht trainiert. Trag unter Training → Übungen ${m.id === "bauch" ? "Sit-ups oder Plank" : "Kniebeugen"} ein.`);
   } else {
     z.push(`<b>Kraft</b>: ${m.quelle ? `bester Satz ${tausender(m.quelle.satz)} ${m.quelle.uebung === "plank" ? "Sekunden Plank" : eUeb} (letzte 90 Tage)` : `noch kein Satz ${UEBUNG_NAME[m.haupt]}`} → ${rangVon(m.kraft).text}`);
     z.push(`<b>Fleiß</b>: etwa ${tausender(m.proWoche / m.wn[0])} ${m.wn[1]} pro Woche für ${m.fuer} (Schnitt der letzten Wochen) → ${rangVon(m.fleiss).text}`);

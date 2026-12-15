@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.15-5">
+<link rel="stylesheet" href="style.css?v=2026.12.15-6">
 </head>
 <body data-tab="heute">
 
@@ -26,28 +26,29 @@
 <button id="update" hidden>Neue Version da – tippen zum Laden</button>
 
 <nav role="tablist">
-  <button data-tab="heute" role="tab" aria-selected="true">Training</button>
-  <button data-tab="essen" role="tab" aria-selected="false">Essen</button>
-  <button data-tab="koerper" role="tab" aria-selected="false">Körper</button>
-  <button data-tab="tage" role="tab" aria-selected="false">Verlauf</button>
-  <button data-tab="tipps" role="tab" aria-selected="false">Tipps</button>
+  <button data-tab="heute" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>Training</button>
+  <button data-tab="essen" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M17 21V3c-2 1-3 4-3 7 0 2 1 3 3 3"/></svg>Essen</button>
+  <button data-tab="koerper" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M5 9l7 1.5L19 9M12 10.5V15l-3 6M12 15l3 6"/></svg>Körper</button>
+  <button data-tab="tage" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>Verlauf</button>
+  <button data-tab="tipps" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Tipps</button>
 </nav>
 
 <main>
   <!-- ================= HEUTE ================= -->
   <section class="panel" id="p-heute" aria-label="Heute">
-    <div class="tafel">
+    <div data-u="zaehlen" class="tafel">
       <svg id="striche" viewBox="0 0 344 262" aria-hidden="true"></svg>
       <svg id="kringel" viewBox="0 0 352 270" aria-hidden="true"><path pathLength="1"
         d="M40 22 C120 2, 270 3, 330 29 C352 59, 350 194, 334 240 C300 268, 110 270, 30 250 C4 211, 2 76, 22 34 C30 24, 48 17, 70 15"/></svg>
     </div>
-    <div class="zahlzeile"><span id="zahl">0</span><span id="zahlrest">von 100</span></div>
-    <p id="vergleich"></p>
-    <p id="hinweis"></p>
-    <button class="band" id="btn-kamera">Kamera zählt mit<small>Handy seitlich oder vor dich stellen – zählt und speichert selbst</small></button>
-    <button class="zweit" id="btn-nase">Mit der Nase zählen<small>Handy unter dein Gesicht, bei jeder Wiederholung antippen</small></button>
+    <div data-u="zaehlen" class="wochenstreifen" id="wochenstreifen"></div>
+    <div data-u="zaehlen" class="zahlzeile"><span id="zahl">0</span><span id="zahlrest">von 100</span></div>
+    <p data-u="zaehlen" id="vergleich"></p>
+    <p data-u="zaehlen" id="hinweis"></p>
+    <button data-u="zaehlen" class="band" id="btn-kamera">Kamera zählt mit<small>Handy seitlich oder vor dich stellen – zählt und speichert selbst</small></button>
+    <button data-u="zaehlen" class="zweit" id="btn-nase">Mit der Nase zählen<small>Handy unter dein Gesicht, bei jeder Wiederholung antippen</small></button>
 
-    <div class="block">
+    <div data-u="zaehlen" class="block">
       <p class="block-titel">Wenn-Dann-Plan: antippen, wenn erledigt</p>
       <div class="plaene" id="plaene"></div>
       <div class="schnell">
@@ -56,9 +57,9 @@
       </div>
     </div>
 
-    <div class="heutekarte" id="heutekarte"></div>
+    <div data-u="ziele" class="heutekarte" id="heutekarte"></div>
 
-    <div class="block">
+    <div data-u="uebungen" class="block">
       <p class="block-titel">Workout: die Tagesmenge am Stück</p>
       <div class="workouts">
         <button id="btn-emom"><b>EMOM</b><small>jede Minute ein Satz, die App gibt den Takt vor</small></button>
@@ -66,22 +67,22 @@
       </div>
     </div>
 
-    <div class="block karte" id="quests"></div>
+    <div data-u="ziele" class="block karte" id="quests"></div>
 
-    <div class="variante" id="variante"></div>
-    <div class="variante" id="maxtest"></div>
+    <div data-u="uebungen" class="variante" id="variante"></div>
+    <div data-u="uebungen" class="variante" id="maxtest"></div>
 
-    <div class="block">
+    <div data-u="uebungen" class="block">
       <p class="block-titel">Weitere Übungen heute</p>
       <div id="uebungen"></div>
     </div>
 
-    <div class="block">
+    <div data-u="zaehlen" class="block">
       <p class="block-titel">Pause zwischen Sätzen</p>
       <div class="schnell" id="pausen"><button data-pause="60">1:00</button><button data-pause="90">1:30</button><button data-pause="120">2:00</button><button data-pause="180">3:00</button></div>
     </div>
 
-    <div class="block">
+    <div data-u="zaehlen" class="block">
       <p class="block-titel">Heute eingetragen</p>
       <ul class="saetze" id="heute-saetze"></ul>
       <button class="textknopf" id="btn-pause-heute">Heute krank oder verletzt?</button>
@@ -90,14 +91,17 @@
 
   <!-- ================= ESSEN ================= -->
   <section class="panel" id="p-essen" aria-label="Essen und Trinken">
-    <h2>Essen und Trinken</h2>
-    <div class="kcalzeile"><span id="kcal-zahl">0</span><span id="kcal-rest">kcal heute</span></div>
-    <div class="balken" id="kcal-balken"><i style="width:0"></i></div>
-    <dl class="makros" id="makros"></dl>
-    <div class="hinweisbox" id="verbrauch" hidden></div>
+    <h2 data-u="heute">Essen und Trinken</h2>
+    <div data-u="heute" class="kcalkarte">
+      <div class="kcalring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="spur" cx="60" cy="60" r="50"/><circle class="wert" id="kcal-ring" cx="60" cy="60" r="50" pathLength="100" style="stroke-dasharray:0 100"/></svg><span id="kcal-ring-text"></span></div>
+      <div class="kcalteil"><div class="kcalzeile"><span id="kcal-zahl">0</span><span id="kcal-rest">kcal heute</span></div>
+        <div class="balken" id="kcal-balken" hidden><i style="width:0"></i></div>
+        <dl class="makros" id="makros"></dl></div>
+    </div>
+    <div data-u="woche" class="hinweisbox" id="verbrauch" hidden></div>
 
-    <div class="block">
-      <div class="zeile2"><span class="gross" id="trink-zahl">0 L</span><span class="leise" id="trink-rest">getrunken</span></div>
+    <div data-u="heute" class="block">
+      <div class="zeile2"><span class="gross" id="trink-zahl">0 L</span><span class="leise" id="trink-rest">getrunken</span><span class="tropfen" aria-hidden="true">💧</span></div>
       <div class="balken" id="trink-balken"><i style="width:0"></i></div>
       <div class="wasser">
         <button data-wasser="250"><b>+250</b>ml Wasser</button>
@@ -106,36 +110,36 @@
       </div>
     </div>
 
-    <div class="block">
+    <div data-u="heute" class="block">
       <p class="block-titel">Essen eintragen</p>
-      <div class="aktionen">
-        <button class="haupt" id="btn-scan">Barcode scannen<small>Packung vor die Kamera</small></button>
-        <button id="btn-suche">Suchen<small>nach Namen, z. B. „Skyr“</small></button>
-        <button id="btn-ki-foto">Foto (KI)<small>Teller oder Nährwerttabelle</small></button>
-        <button id="btn-ki-text">Beschreiben (KI)<small>„Döner mit allem“</small></button>
-        <button id="btn-hand" class="breit">Von Hand<small>Name und kcal</small></button>
+      <div class="aktionen kompakt">
+        <button class="haupt" id="btn-scan"><span class="ic" aria-hidden="true">▦</span>Barcode<small>Packung scannen</small></button>
+        <button id="btn-hand"><span class="ic" aria-hidden="true">✍️</span>Eintippen<small>mit Vorschlägen</small></button>
+        <button id="btn-suche"><span class="ic" aria-hidden="true">🔍</span>Suchen<small>z. B. „Skyr“</small></button>
+        <button id="btn-ki-foto"><span class="ic" aria-hidden="true">📸</span>Foto (KI)<small>Teller, Tabelle</small></button>
+        <button id="btn-ki-text"><span class="ic" aria-hidden="true">💬</span>Beschreiben<small>„Döner mit allem“</small></button>
       </div>
     </div>
 
-    <div class="block" id="block-gerichte">
+    <div data-u="heute" class="block" id="block-gerichte">
       <p class="block-titel">Meine Gerichte</p>
       <div class="chips" id="gerichte"></div>
     </div>
 
-    <div class="block" id="block-zuletzt">
+    <div data-u="heute" class="block" id="block-zuletzt">
       <p class="block-titel">Schnell nochmal</p>
       <div class="chips" id="zuletzt"></div>
     </div>
 
-    <div class="block ohnekcal" id="block-ohne-kcal" hidden>
+    <div data-u="heute" class="block ohnekcal" id="block-ohne-kcal" hidden>
       <div class="kopfzeile"><p class="block-titel" id="ohne-kcal-titel" style="margin:0">Ohne Kalorien</p><button class="textknopf" id="ohne-kcal-alle">Alle übernehmen</button></div>
       <p class="leise klein" style="margin:4px 0 0">Antippen zum Ändern, Zahl antippen übernimmt den Vorschlag.</p>
       <ul class="saetze" id="ohne-kcal"></ul>
     </div>
 
-    <div id="mahlzeiten"></div>
+    <div data-u="heute" id="mahlzeiten"></div>
 
-    <div class="block">
+    <div data-u="woche" class="block">
       <h3>Letzte 7 Tage</h3>
       <svg id="woche" viewBox="0 0 520 140" aria-label="Kalorien der letzten 7 Tage"></svg>
     </div>
@@ -143,8 +147,8 @@
 
   <!-- ================= KÖRPER ================= -->
   <section class="panel" id="p-koerper" aria-label="Körper">
-    <h2>Körper</h2>
-    <div class="block">
+    <h2 data-u="gewicht">Körper</h2>
+    <div data-u="gewicht" class="block">
       <div class="zeile2"><span class="gross" id="gewicht-zahl">– kg</span><span class="leise" id="gewicht-diff"></span></div>
       <div class="zeile2" style="margin-top:10px"><input id="gewicht-neu" class="kleinfeld" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="kg" aria-label="Gewicht heute">
         <button class="knopf kurz" id="gewicht-ok">Gewicht eintragen</button></div>
@@ -161,7 +165,7 @@
       </details>
     </div>
 
-    <div class="block">
+    <div data-u="schlaf" class="block">
       <h3>Schlaf und Energie</h3>
       <div class="zeile2"><label for="schlaf-h" class="leise">Letzte Nacht geschlafen</label>
         <input id="schlaf-h" class="kleinfeld" type="number" inputmode="decimal" step="0.25" min="0" max="16" placeholder="Std."><span class="leise" id="schlaf-quelle"></span></div>
@@ -172,18 +176,18 @@
       <svg id="schlaf-chart" class="chart" viewBox="0 0 520 140" aria-label="Schlaf der letzten 14 Tage"></svg>
     </div>
 
-    <div class="block">
+    <div data-u="schlaf" class="block">
       <h3>Schritte</h3>
       <div class="zeile2"><input id="schritte" class="kleinfeld" type="number" inputmode="numeric" min="0" max="200000" placeholder="0" aria-label="Schritte heute"><span class="leise" id="schritte-rest">Schritte heute</span></div>
     </div>
 
-    <div class="block karte" id="hc-block" hidden>
+    <div data-u="schlaf" class="block karte" id="hc-block" hidden>
       <h3 style="margin-top:0">Automatisch aus Health Connect</h3>
       <p class="leise klein" id="hc-text" style="margin:0 0 8px"></p>
       <div class="knopfzeile" id="hc-knoepfe"></div>
     </div>
 
-    <div class="block" id="samsung-block">
+    <div data-u="schlaf" class="block" id="samsung-block">
       <h3>Aus Samsung Health holen</h3>
       <p class="leise" style="margin:0 0 8px">Eine Website darf Samsung Health nicht direkt auslesen. So geht es trotzdem: Samsung Health → Menü → Einstellungen → <b>Persönliche Daten herunterladen</b>. Dann hier die Dateien (oder die ZIP) auswählen – Schlaf und Schritte werden übernommen.</p>
       <button class="knopf kurz" id="samsung-laden">Samsung-Dateien auswählen</button>
@@ -191,7 +195,7 @@
       <p class="leise" id="samsung-status" style="font-size:14px"></p>
     </div>
 
-    <div class="block">
+    <div data-u="fotos" class="block">
       <h3>Fortschrittsfotos</h3>
       <p class="leise" style="margin:0 0 8px">Bleiben nur auf diesem Handy. Am besten immer gleiches Licht, gleiche Stelle.</p>
       <button class="knopf kurz" id="foto-neu">Foto hinzufügen</button>
@@ -202,40 +206,41 @@
 
   <!-- ================= VERLAUF ================= -->
   <section class="panel" id="p-tage" aria-label="Verlauf">
-    <div class="levelkarte" id="levelkarte"></div>
-    <div class="koerperkarte" id="koerperkarte"></div>
-    <div class="block karte" id="gewohnheit"></div>
-    <div class="block" id="ringwoche"></div>
-    <div class="block" id="wochenbericht"></div>
-    <h2 style="margin-top:22px">100 Tage</h2>
-    <div class="raster" id="raster"></div>
-    <div class="legende">
+    <div data-u="ueberblick" class="levelkarte" id="levelkarte"></div>
+    <div data-u="rang" class="koerperkarte" id="koerperkarte"></div>
+    <div data-u="ueberblick" class="block karte" id="gewohnheit"></div>
+    <div data-u="ueberblick" class="block" id="ringwoche"></div>
+    <div data-u="ueberblick" class="block" id="wochenbericht"></div>
+    <h2 data-u="tage" style="margin-top:22px">100 Tage</h2>
+    <div data-u="tage" class="raster" id="raster"></div>
+    <div data-u="tage" class="legende">
       <span><i style="background:var(--band);border-color:var(--band)"></i>geschafft</span>
       <span><i style="border-color:var(--rot)"></i>verpasst</span>
       <span><i style="border-color:var(--blau);border-style:dashed"></i>Pause</span>
       <span><i style="border-color:var(--blau);background:rgba(134,185,220,.18)"></i>Joker</span>
       <span>Tag antippen zum Nachtragen</span>
     </div>
-    <dl class="zahlen" id="zahlen"></dl>
-    <h3>Bestwerte</h3>
-    <dl class="zahlen bestwerte" id="bestwerte"></dl>
-    <div id="erkenntnisse"></div>
-    <div class="kopfzeile" style="margin-top:22px"><h3 style="margin:0">Abzeichen</h3><span class="leise klein" id="abzeichen-zahl"></span></div>
-    <div class="abzeichen" id="abzeichen"></div>
-    <h3>Bester Satz pro Tag</h3>
-    <svg id="diagramm" class="chart" viewBox="0 0 520 130" aria-label="Bester Satz pro Tag"></svg>
-    <h3>Max-Tests</h3>
-    <p class="leise" id="tests-text" style="margin:0"></p>
-    <svg id="tests-chart" class="chart" viewBox="0 0 520 130" aria-label="Max-Tests"></svg>
-    <h3>Meilensteine</h3>
-    <ul class="meilensteine" id="meilensteine"></ul>
-    <div class="knoepfe" style="max-width:520px"><button class="knopf" id="btn-teilen">Stand teilen</button></div>
+    <dl data-u="tage" class="zahlen" id="zahlen"></dl>
+    <h3 data-u="statistik">Bestwerte</h3>
+    <dl data-u="statistik" class="zahlen bestwerte" id="bestwerte"></dl>
+    <div data-u="statistik" id="erkenntnisse"></div>
+    <div data-u="erfolge" class="kopfzeile" style="margin-top:22px"><h3 style="margin:0">Abzeichen</h3><span class="leise klein" id="abzeichen-zahl"></span></div>
+    <div data-u="erfolge" class="abzeichen" id="abzeichen"></div>
+    <h3 data-u="statistik">Bester Satz pro Tag</h3>
+    <svg data-u="statistik" id="diagramm" class="chart" viewBox="0 0 520 130" aria-label="Bester Satz pro Tag"></svg>
+    <h3 data-u="statistik">Max-Tests</h3>
+    <p data-u="statistik" class="leise" id="tests-text" style="margin:0"></p>
+    <svg data-u="statistik" id="tests-chart" class="chart" viewBox="0 0 520 130" aria-label="Max-Tests"></svg>
+    <h3 data-u="erfolge">Meilensteine</h3>
+    <ul data-u="erfolge" class="meilensteine" id="meilensteine"></ul>
+    <div data-u="erfolge" class="knoepfe" style="max-width:520px"><button class="knopf" id="btn-teilen">Stand teilen</button></div>
   </section>
 
   <!-- ================= TIPPS ================= -->
   <section class="panel" id="p-tipps" aria-label="Tipps">
     <section>
       <h2>Kamera richtig hinstellen</h2>
+      <svg class="bild" viewBox="0 0 330 118" role="img" aria-label="Handy quer, etwa 1,5 bis 2 Meter seitlich neben dich stellen, du bist ganz im Bild."><polygon class="blick" points="268,86 8,30 8,98"/><line class="boden" x1="0" y1="98" x2="330" y2="98"/><polyline class="koerper" points="26.8,59.6 76.2,75.6 123.0,90.8 130.8,96.0"/><line class="koerper" x1="26.8" y1="59.6" x2="26.8" y2="96.0"/><circle class="kopf" cx="13.2" cy="55.2" r="8.5"/><line class="linie" x1="26.8" y1="59.6" x2="123.0" y2="90.8"/><rect class="handy" x="262" y="78" width="30" height="17" rx="3" transform="rotate(-8 277 86)"/><circle cx="266" cy="85" r="2" fill="var(--band)"/><path d="M300 97 L310 80 L318 97" fill="none" stroke="var(--kreide-3)" stroke-width="2"/><text x="277" y="70" text-anchor="middle">Handy quer</text><line x1="70" y1="110" x2="262" y2="110" stroke="var(--kreide-3)" stroke-width="1.5" marker-start="url(#pfeil)" marker-end="url(#pfeil)"/><defs><marker id="pfeil" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--kreide-3)"/></marker></defs><rect x="128" y="103" width="76" height="14" fill="var(--tafel-2)"/><text x="166" y="114" text-anchor="middle">1,5–2 m seitlich</text></svg>
       <ul>
         <li>Handy <b>quer</b> hinstellen, z. B. an eine Flasche oder Wand gelehnt, etwa 1,5 bis 2 Meter <b>seitlich</b> von dir.</li>
         <li>Du musst ganz zu sehen sein: Kopf, Arme und Füße. Gutes Licht hilft.</li>
@@ -267,6 +272,7 @@
     </section>
     <section>
       <h2>Ein sauberer Liegestütz</h2>
+      <svg class="bild" viewBox="0 0 330 96" role="img" aria-label="Richtig: Körper gerade wie ein Brett. Falsch: Hüfte hängt durch oder Po zu hoch."><line class="boden" x1="0" y1="66" x2="330" y2="66"/><polyline class="koerper" points="22.0,32.0 60.0,44.3 96.0,56.0 102.0,60.0"/><line class="koerper" x1="22.0" y1="32.0" x2="22.0" y2="60.0"/><circle class="kopf" cx="11.5" cy="28.6" r="6.5"/><line class="linie" x1="22.0" y1="32.0" x2="96.0" y2="56.0"/><polyline class="koerper" points="132.0,32.0 170.0,56.3 206.0,56.0 212.0,60.0"/><line class="koerper" x1="132.0" y1="32.0" x2="132.0" y2="60.0"/><circle class="kopf" cx="121.5" cy="28.6" r="6.5"/><line class="linie" x1="132.0" y1="32.0" x2="206.0" y2="56.0"/><polyline class="koerper" points="242.0,32.0 280.0,30.3 316.0,56.0 322.0,60.0"/><line class="koerper" x1="242.0" y1="32.0" x2="242.0" y2="60.0"/><circle class="kopf" cx="231.5" cy="28.6" r="6.5"/><line class="linie" x1="242.0" y1="32.0" x2="316.0" y2="56.0"/><text x="54" y="86" text-anchor="middle" class="gut">✓ gerade wie ein Brett</text><text x="164" y="86" text-anchor="middle" class="schlecht">✗ Hüfte hängt</text><text x="274" y="86" text-anchor="middle" class="schlecht">✗ Po zu hoch</text></svg>
       <ul>
         <li>Hände etwa schulterbreit, Finger zeigen nach vorn.</li>
         <li>Der Körper ist ein Brett: Bauch und Po anspannen. Die Hüfte hängt nicht durch und steht nicht hoch.</li>
@@ -277,7 +283,7 @@
     </section>
     <section>
       <h2>Rücken als Ausgleich</h2>
-      <p>Liegestütze trainieren nur die Vorderseite. Für Rücken und Bizeps (und deinen Körper-Rang) gibt es unter Weitere Übungen <b>Klimmzüge</b> und <b>Rudern</b>.</p>
+      <p>Liegestütze trainieren nur die Vorderseite. Für Rücken und Bizeps (und deinen Körper-Rang) gibt es unter Training → Übungen <b>Klimmzüge</b> und <b>Rudern</b>.</p>
       <ul>
         <li><b>Rudern unter dem Tisch:</b> Nur an einem schweren, stabilen Tisch, der nicht kippen oder rutschen kann. Drunterlegen, Tischkante schulterbreit greifen, Körper gerade wie beim Liegestütz und die Brust zur Kante ziehen.</li>
         <li><b>Klimmzüge:</b> An einer fest montierten Stange. Geht noch keiner, langsam runterlassen üben – das zählt als Training, eintragen kannst du aber nur ganze.</li>
@@ -352,6 +358,7 @@
   <div class="oben">
     <button id="k-fertig">Fertig</button>
     <button id="k-minus" class="rechts" aria-label="Eins zurück">−1</button>
+    <button id="k-plus" aria-label="Einen dazu">+1</button>
     <button id="k-wechseln">Kamera wechseln</button>
   </div>
   <div class="unten">
@@ -466,8 +473,9 @@
 
 <!-- ================= EINSTELLUNGEN ================= -->
 <dialog id="d-einst"><div class="bogen">
-  <h2>Einstellungen</h2>
-  <h3>Challenge</h3>
+  <div class="einst-kopf"><button class="einst-zurueck" id="e-zurueck" hidden aria-label="Zurück zur Übersicht">‹</button><h2 id="e-titel">Einstellungen</h2></div>
+  <ul class="einst-menue" id="e-menue"></ul>
+<section class="einst-seite" data-seite="challenge" hidden>
   <div class="zeile"><label for="e-start">Start der Challenge</label><input type="date" id="e-start"></div>
   <div class="zeile"><label for="e-ziel">Liegestütze pro Tag</label><input type="number" id="e-ziel" min="1" max="1000" inputmode="numeric"></div>
   <div class="zeile"><label for="e-tage">Dauer in Tagen</label><input type="number" id="e-tage" min="1" max="1000" inputmode="numeric"></div>
@@ -478,7 +486,8 @@
   <div id="e-plaene"></div>
   <button class="textknopf" id="e-plan-neu">Plan hinzufügen</button>
 
-  <h3>Training</h3>
+</section>
+<section class="einst-seite" data-seite="training" hidden>
   <div class="zeile"><label for="e-autopause">Pause-Timer nach jedem Satz</label>
     <select id="e-autopause"><option value="0">aus</option><option value="45">0:45</option><option value="60">1:00</option><option value="90">1:30</option><option value="120">2:00</option><option value="180">3:00</option></select></div>
   <div class="zeile"><label for="e-satzanteil">Satzgröße-Vorschlag</label>
@@ -486,7 +495,13 @@
   <div class="zeile"><label for="e-testabstand">Max-Test alle</label>
     <select id="e-testabstand"><option value="7">7 Tage</option><option value="14">14 Tage</option><option value="21">21 Tage</option><option value="28">28 Tage</option></select></div>
 
-  <h3>Kamera und Zählen (dieses Handy)</h3>
+  <div class="zeile"><label for="e-schnellsatz">Schnellknöpfe</label>
+    <select id="e-schnellsatz"><option value="5-10-20">+5 +10 +20</option><option value="10-15-25">+10 +15 +25</option><option value="1-5-10">+1 +5 +10</option><option value="10-20-30">+10 +20 +30</option></select></div>
+  <div class="zeile"><label for="e-pausensatz">Pausen-Knöpfe</label>
+    <select id="e-pausensatz"><option value="kurz">0:30 · 0:45 · 1:00 · 1:30</option><option value="normal">1:00 · 1:30 · 2:00 · 3:00</option><option value="lang">2:00 · 3:00 · 4:00 · 5:00</option></select></div>
+</section>
+<section class="einst-seite" data-seite="kamera" hidden>
+  <p class="leise klein einst-info">Gilt nur für dieses Handy.</p>
   <div class="zeile"><label for="e-strenge">Kamera-Strenge</label>
     <select id="e-strenge"><option value="locker">locker</option><option value="normal">normal</option><option value="streng">streng</option></select></div>
   <div class="zeile"><label for="e-kamerastart">Kamera beim Öffnen</label>
@@ -495,7 +510,9 @@
     <select id="e-autospeichern"><option value="3">3 s</option><option value="6">6 s (Standard)</option><option value="10">10 s</option><option value="20">20 s</option><option value="0">nie, nur mit „Fertig“</option></select></div>
   <div class="zeile"><label for="e-wach">Bildschirm beim Zählen anlassen</label><input type="checkbox" id="e-wach"></div>
 
-  <h3>Töne und Ansagen (dieses Handy)</h3>
+</section>
+<section class="einst-seite" data-seite="toene" hidden>
+  <p class="leise klein einst-info">Gilt nur für dieses Handy.</p>
   <div class="zeile"><label for="e-ansage">Ansage</label>
     <select id="e-ansage"><option value="aus">aus</option><option value="10">alle 10</option><option value="1">jede Wiederholung</option></select></div>
   <div class="zeile"><label for="e-tempo">Sprechtempo</label>
@@ -504,18 +521,41 @@
     <select id="e-toene"><option value="aus">aus</option><option value="leise">leise</option><option value="normal">normal</option><option value="laut">laut</option></select></div>
   <div class="zeile"><label for="e-vibration">Vibration</label><input type="checkbox" id="e-vibration"></div>
 
-  <h3>Darstellung (dieses Handy)</h3>
+  <div class="zeile"><label for="e-pausenton">Ton am Ende der Pause</label>
+    <select id="e-pausenton"><option value="piep">Piep</option><option value="doppel">Doppel-Piep</option><option value="gong">Gong</option><option value="fanfare">Fanfare</option></select> <button class="textknopf" id="e-ton-test" type="button">anhören</button></div>
+  <div class="zeile"><label for="e-ansagelaut">Lautstärke der Ansage</label>
+    <select id="e-ansagelaut"><option value="leise">leise</option><option value="normal">normal</option></select></div>
+</section>
+<section class="einst-seite" data-seite="darstellung" hidden>
+  <p class="leise klein einst-info">Gilt nur für dieses Handy. Weniger Spiel-Elemente machen die App ruhiger.</p>
+  <div class="zeile"><label for="e-thema">Aussehen</label>
+    <select id="e-thema"><option value="tafel">Tafel (dunkel)</option><option value="hell">Papier (hell)</option><option value="schwarz">Schwarz (spart Akku)</option><option value="system">wie das Handy</option></select></div>
   <div class="zeile"><label for="e-akzent">Farbe</label>
     <select id="e-akzent"><option value="gelb">Gelb</option><option value="gruen">Grün</option><option value="blau">Blau</option><option value="orange">Orange</option><option value="pink">Pink</option></select></div>
   <div class="zeile"><label for="e-schrift">Schriftgröße</label>
     <select id="e-schrift"><option value="normal">normal</option><option value="gross">groß</option><option value="sehrgross">sehr groß</option></select></div>
+  <div class="zeile"><label for="e-animationen">Animationen</label><input type="checkbox" id="e-animationen"></div>
+  <div class="zeile"><label for="e-feiern">Erfolgsmeldungen und Feiern</label><input type="checkbox" id="e-feiern"></div>
+  <div class="zeile"><label for="e-spiel">Level, XP, Quests und Abzeichen</label><input type="checkbox" id="e-spiel"></div>
+</section>
+<section class="einst-seite" data-seite="startseite" hidden>
+  <p class="leise klein einst-info">Was du nicht brauchst, kannst du ausblenden. Gilt nur für dieses Handy.</p>
   <div class="zeile"><label for="e-startseite">Beim Öffnen zeigen</label>
     <select id="e-startseite"><option value="heute">Training</option><option value="essen">Essen</option><option value="koerper">Körper</option><option value="tage">Verlauf</option></select></div>
   <div class="zeile"><label for="e-tab-essen">Bereich „Essen“ anzeigen</label><input type="checkbox" id="e-tab-essen"></div>
   <div class="zeile"><label for="e-tab-koerper">Bereich „Körper“ anzeigen</label><input type="checkbox" id="e-tab-koerper"></div>
   <div class="zeile"><label for="e-rang">Körper-Rang im Verlauf</label><input type="checkbox" id="e-rang"></div>
 
-  <h3>Ziele Essen und Trinken</h3>
+  <h3>Trainings-Seite</h3>
+  <div class="zeile"><label for="e-striche">Kreidestriche</label><input type="checkbox" id="e-striche"></div>
+  <div class="zeile"><label for="e-vergleichzeigen">„Gestern um diese Zeit“</label><input type="checkbox" id="e-vergleichzeigen"></div>
+  <div class="zeile"><label for="e-hinweiszeigen">Hinweis und „Mein Grund“</label><input type="checkbox" id="e-hinweiszeigen"></div>
+  <div class="zeile"><label for="e-wochenstreifen">Wochenstreifen (Mo–So)</label><input type="checkbox" id="e-wochenstreifen"></div>
+</section>
+<section class="einst-seite" data-seite="essen" hidden>
+  <div class="zeile"><label for="e-wasser">Wasser-Knöpfe</label>
+    <select id="e-wasser"><option value="200-330">+200 / +330 ml</option><option value="250-500">+250 / +500 ml</option><option value="330-750">+330 / +750 ml</option><option value="500-1000">+500 / +1000 ml</option></select></div>
+  <h3>Ziele</h3>
   <div class="feldgitter">
     <label>kcal pro Tag<input id="e-kcal" type="number" inputmode="numeric" min="0" max="10000" placeholder="kein Ziel"></label>
     <label>Eiweiß (g)<input id="e-eiweiss" type="number" inputmode="numeric" min="0" max="500" placeholder="kein Ziel"></label>
@@ -534,9 +574,17 @@
   <div class="ergebnis" id="r-ergebnis"></div>
   <button class="textknopf" id="r-rechnen">Ausrechnen und übernehmen</button>
 
-  <h3>KI für Fotos</h3>
+</section>
+<section class="einst-seite" data-seite="ki" hidden>
   <p class="leise" id="e-ki-status" style="margin:0"></p>
   <button class="textknopf" id="e-ki">Gemini-Schlüssel ändern</button>
+
+</section>
+<section class="einst-seite" data-seite="daten" hidden>
+  <p class="leise" id="e-sicherung" style="margin:0"></p>
+  <div class="knoepfe" style="margin-top:8px"><button class="knopf" id="e-backup">Sicherung speichern</button><button class="knopf" id="e-restore">Sicherung laden</button></div>
+  <div class="knoepfe" style="margin-top:8px"><button class="knopf" id="e-csv">Tabelle (CSV)</button><button class="knopf" id="e-md">Für Obsidian</button></div>
+  <input type="file" id="e-restore-datei" accept="application/json,.json" hidden>
 
   <div id="e-android" hidden>
     <h3>Android-App</h3>
@@ -549,12 +597,12 @@
     <a class="knopf kurz" id="e-apk" href="app/100x100.apk" download style="display:inline-block;text-decoration:none">App laden (APK, 10 MB)</a>
   </div>
 
-  <h3>Sicherung</h3>
-  <p class="leise" id="e-sicherung" style="margin:0"></p>
-  <div class="knoepfe" style="margin-top:8px"><button class="knopf" id="e-backup">Sicherung speichern</button><button class="knopf" id="e-restore">Sicherung laden</button></div>
-  <div class="knoepfe" style="margin-top:8px"><button class="knopf" id="e-csv">Tabelle (CSV)</button><button class="knopf" id="e-md">Für Obsidian</button></div>
-  <input type="file" id="e-restore-datei" accept="application/json,.json" hidden>
-
+</section>
+<section class="einst-seite" data-seite="info" hidden>
+  <p id="e-version" class="leise"></p>
+  <p class="leise klein">Alle Daten bleiben auf diesem Handy. Ideen und Werte aus Hevy, Strong, Liftoff, Duolingo, MacroFactor, Strength Level und vielen Bewertungen anderer Apps.</p>
+  <button class="knopf kurz" id="e-neues" type="button">Alle Neuigkeiten zeigen</button>
+</section>
   <div class="knoepfe"><button class="knopf" id="e-abbruch">Abbrechen</button><button class="knopf haupt" id="e-speichern">Speichern</button></div>
 </div></dialog>
 
@@ -633,14 +681,15 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.15-5"></script>
-<script src="lebensmittel.js?v=2026.12.15-5"></script>
-<script src="essen.js?v=2026.12.15-5"></script>
-<script src="koerper.js?v=2026.12.15-5"></script>
-<script src="verlauf.js?v=2026.12.15-5"></script>
-<script src="raenge.js?v=2026.12.15-5"></script>
-<script src="motivation.js?v=2026.12.15-5"></script>
-<script src="workout.js?v=2026.12.15-5"></script>
+<script src="app.js?v=2026.12.15-6"></script>
+<script src="lebensmittel.js?v=2026.12.15-6"></script>
+<script src="essen.js?v=2026.12.15-6"></script>
+<script src="koerper.js?v=2026.12.15-6"></script>
+<script src="verlauf.js?v=2026.12.15-6"></script>
+<script src="raenge.js?v=2026.12.15-6"></script>
+<script src="motivation.js?v=2026.12.15-6"></script>
+<script src="workout.js?v=2026.12.15-6"></script>
+<script src="ansicht.js?v=2026.12.15-6"></script>
 <script>start();</script>
 </body>
 </html>

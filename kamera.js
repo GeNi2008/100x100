@@ -1,6 +1,6 @@
 // Kamera zählt mit: MediaPipe Pose erkennt den Körper, zaehllogik.mjs zählt, nach einer Pause wird der Satz gespeichert.
 import { FilesetResolver, PoseLandmarker } from "./mp/vision_bundle.mjs";
-import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.15-5";
+import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.15-6";
 
 const $ = s => document.querySelector(s);
 const akzent = () => getComputedStyle(document.documentElement).getPropertyValue("--band").trim() || "#f0c33c";
@@ -141,5 +141,6 @@ function zu(speichernVorher) {
 $("#k-fertig").onclick = () => zu(true);
 $("#k-weiter").onclick = () => { countdownBis = 0; z.letzteRep = performance.now(); $("#k-auto").classList.remove("an"); };
 $("#k-minus").onclick = () => { if (satz() > 0) { z.anzahl--; anzeigen(); } };
+$("#k-plus").onclick = () => { z.anzahl++; z.letzteRep = performance.now(); anzeigen(); };   // falls die Kamera einen verpasst hat
 $("#k-wechseln").onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { await kameraStart(); } catch { LZ.toast("Andere Kamera ging nicht."); } };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && laeuft) zu(true); });

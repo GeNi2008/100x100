@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.15-5";
+const APP_VERSION = "2026.12.15-6";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -108,12 +108,34 @@ function ergaenzen(d) {                               // ältere Stände auf den
 const HATTE_DATEN = localStorage.getItem("lz_daten") != null;
 let D = ergaenzen(laden("lz_daten", null) || leereDaten());
 const GERAET_STANDARD = { ansage: "10", vibration: true, strenge: "normal", tempo: "normal", toene: "normal", autoPause: 0, autoSpeichern: 6,
-  kameraStart: "user", wach: true, akzent: "gelb", schrift: "normal", startseite: "heute", tabEssen: true, tabKoerper: true, rangZeigen: true };
+  kameraStart: "user", wach: true, akzent: "gelb", schrift: "normal", startseite: "heute", tabEssen: true, tabKoerper: true, rangZeigen: true,
+  thema: "tafel", animationen: true, feiern: true, spiel: true, pausenTon: "piep", ansageLaut: "normal", schnellSatz: "5-10-20", pausenSatz: "normal",
+  striche: true, vergleichZeigen: true, hinweisZeigen: true, wochenstreifen: true, wasser: "250-500" };
 let geraet = Object.assign({}, GERAET_STANDARD, laden("lz_geraet", {}));
 /* Darstellung anwenden: Farbe, Schriftgröße, ausgeblendete Bereiche */
 const AKZENTE = { gelb: ["#f0c33c", "#2a2205"], gruen: ["#7fd18b", "#0f2613"], blau: ["#72b8f0", "#0b1d2c"], orange: ["#f29a4a", "#2b1505"], pink: ["#f291bd", "#2b0b1a"] };
+const AKZENTE_HELL = { gelb: ["#d99b00", "#1f1500"], gruen: ["#2e9a4e", "#ffffff"], blau: ["#2b7bd0", "#ffffff"], orange: ["#e0711a", "#ffffff"], pink: ["#d23f7c", "#ffffff"] };
+const PAUSEN_SAETZE = { kurz: [30, 45, 60, 90], normal: [60, 90, 120, 180], lang: [120, 180, 240, 300] };
+const hellModus = matchMedia("(prefers-color-scheme: light)");
+hellModus.addEventListener?.("change", () => { if (geraet.thema === "system") darstellungAnwenden(); });
 function darstellungAnwenden() {
-  const [f, t] = AKZENTE[geraet.akzent] || AKZENTE.gelb, w = document.documentElement;
+  const w = document.documentElement, b = document.body;
+  const thema = geraet.thema === "system" ? (hellModus.matches ? "hell" : "tafel") : (geraet.thema || "tafel");
+  w.dataset.thema = thema;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", { hell: "#f3f0e7", schwarz: "#000000" }[thema] || "#1f2e2b");
+  const [f, t] = (thema === "hell" ? AKZENTE_HELL : AKZENTE)[geraet.akzent] || AKZENTE.gelb;
+  w.classList.toggle("ruhig", geraet.animationen === false);
+  b.classList.toggle("schlicht", geraet.spiel === false);
+  b.classList.toggle("ohne-striche", geraet.striche === false);
+  b.classList.toggle("ohne-vergleich", geraet.vergleichZeigen === false);
+  b.classList.toggle("ohne-hinweis", geraet.hinweisZeigen === false);
+  b.classList.toggle("ohne-woche", geraet.wochenstreifen === false);
+  const sn = String(geraet.schnellSatz || "5-10-20").split("-");
+  $$(".schnell [data-plus]").forEach((x, i) => { if (sn[i]) { x.dataset.plus = sn[i]; x.textContent = "+" + sn[i]; } });
+  const ps = PAUSEN_SAETZE[geraet.pausenSatz] || PAUSEN_SAETZE.normal;
+  $$("#pausen [data-pause]").forEach((x, i) => { x.dataset.pause = ps[i]; x.textContent = `${Math.floor(ps[i] / 60)}:${String(ps[i] % 60).padStart(2, "0")}`; });
+  const wa = String(geraet.wasser || "250-500").split("-");
+  $$("[data-wasser]").forEach((x, i) => { if (wa[i]) { x.dataset.wasser = wa[i]; x.innerHTML = `<b>+${wa[i]}</b>ml Wasser`; } });
   w.style.setProperty("--band", f); w.style.setProperty("--band-text", t);
   w.style.zoom = { normal: "", gross: "1.12", sehrgross: "1.25" }[geraet.schrift] || "";
   const zeigen = { essen: geraet.tabEssen !== false, koerper: geraet.tabKoerper !== false };
@@ -138,6 +160,7 @@ function wendeAn(d, a) {
       t.saetze.push(s); t.saetze.sort((x, y) => (x.zeit || "").localeCompare(y.zeit || ""));
       break;
     }
+    case "satzAendern": for (const t of Object.values(d.tage)) { const x = (t.saetze || []).find(y => y.id === a.id); if (x) { x.n = a.n; break; } } break;
     case "uebung": tag("uebungen", a.datum).push({ id: a.id, typ: a.uebung, n: a.n, zeit: a.zeit, quelle: a.quelle || "" }); break;
     case "test": d.tests.push({ id: a.id, datum: a.datum, n: a.n }); d.tests.sort((x, y) => x.datum.localeCompare(y.datum)); break;
     case "essen": tag("essen", a.datum).push(a.eintrag); tag("essen", a.datum).sort((x, y) => (x.zeit || "").localeCompare(y.zeit || "")); break;
@@ -395,10 +418,14 @@ function zeigeSaetze(ul, saetze, leerText) {
   ul.innerHTML = saetze.map(s => {
     const was = [s.plan, s.art && s.art !== "normal" ? ARTNAME[s.art] || s.art : "", s.quelle === "kamera" ? "Kamera" : "",
       s.sauber != null ? `${s.sauber}/${s.n} gerade` : "", s.tempo ? `${zahlDe(s.tempo)} s/Wdh.` : ""].filter(Boolean).join(", ");
-    return `<li><span class="uhr">${(s.zeit || "").slice(11, 16) || "–"}</span><span class="n">${s.n}</span><span class="was">${esc(was)}</span>
+    return `<li><span class="uhr">${(s.zeit || "").slice(11, 16) || "–"}</span><button class="n" data-satz-aendern="${esc(s.id)}" aria-label="Satz mit ${s.n} ändern">${s.n}</button><span class="was">${esc(was)}</span>
       <button class="weg" data-weg="${esc(s.id)}" aria-label="Satz mit ${s.n} löschen">×</button></li>`;
   }).join("");
   ul.querySelectorAll("[data-weg]").forEach(b => b.onclick = () => { const s = saetze.find(x => x.id === b.dataset.weg); loeschenMitRueckgaengig(s.id, `Satz mit ${s.n} gelöscht`); });
+  ul.querySelectorAll("[data-satz-aendern]").forEach(b => b.onclick = () => {
+    const s = saetze.find(x => x.id === b.dataset.satzAendern), n = parseInt(prompt("Wie viele waren es wirklich?", s.n) || "", 10);
+    if (n >= 1 && n <= 1000 && n !== s.n) { const alt = s.n; aktion({ typ: "satzAendern", id: s.id, n }); toast(`Satz geändert: ${alt} → ${n}`, () => aktion({ typ: "satzAendern", id: s.id, n: alt })); }
+  });
 }
 
 function statusZeile() {
@@ -454,7 +481,7 @@ function sag(text) {
   const rate = { langsam: 0.95, normal: 1.15, schnell: 1.4 }[geraet.tempo] || 1.15;
   if (NATIV?.sprechen) { try { NATIV.sprechen(String(text)); } catch {} return; }
   if (!("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = rate;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = rate; u.volume = geraet.ansageLaut === "leise" ? 0.5 : 1;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 let audio;
@@ -463,6 +490,11 @@ function piep(dauer = .18, hz = 880) {
   try { audio = audio || new AudioContext(); const o = audio.createOscillator(), g = audio.createGain();
     o.frequency.value = hz; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(laut, audio.currentTime);
     g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dauer); o.start(); o.stop(audio.currentTime + dauer); } catch {}
+}
+// Ton am Ende der Pause (wie bei Hevy wählbar)
+function pausenTon(art = geraet.pausenTon) {
+  const t = { piep: [[.4, 990]], doppel: [[.15, 990, 0], [.15, 990, .22]], gong: [[1.4, 392], [1.4, 196, .02]], fanfare: [[.14, 523, 0], [.14, 659, .16], [.4, 784, .32]] }[art] || [[.4, 990]];
+  for (const [d, hz, ab = 0] of t) setTimeout(() => piep(d, hz), ab * 1000);
 }
 function oeffne(id) { const d = $(id); if (!d.open) d.showModal(); }
 
@@ -510,6 +542,7 @@ $("#btn-pause-heute").onclick = () => {
 
 /* ================= Feiern ================= */
 function feiern(vor, a, x) {
+  if (geraet.feiern === false) return;
   const erfolge = [];
   if (a.besterSatz > vor.a.besterSatz && vor.a.besterSatz > 0) { erfolge.push(`🏅 Neuer Rekord: ${a.besterSatz} am Stück`); vibrieren([40, 40, 120]); }
   if (x.level > vor.xp.level) { erfolge.push(`⬆️ Level ${x.level} – ${x.rang}`); vibrieren([60, 40, 60]); }
@@ -532,6 +565,7 @@ function feiern(vor, a, x) {
 }
 let erfolgListe = [], erfolgTimer = null;
 function erfolgZeigen(liste) {                           // Erfolge nacheinander oben einblenden, ohne die Rückgängig-Meldung zu verdrängen
+  if (geraet.feiern === false) return;
   erfolgListe.push(...liste); if (erfolgTimer) return;
   const weiter = () => {
     const el = $("#erfolg"), t = erfolgListe.shift();
@@ -617,7 +651,7 @@ function pauseStart(sek) {
     const rest = Math.max(0, Math.round((pausenEnde - Date.now()) / 1000));
     $("#pausen-text").textContent = `Pause ${uhr(rest)}`;
     if (rest === 3 || rest === 2 || rest === 1) piep(.08, 660);
-    if (rest <= 0) { clearInterval(pausenTimer); piep(.4, 990); vibrieren([200, 100, 200]); sag("Pause vorbei. Nächster Satz!"); $("#pausen-text").textContent = "Los geht's!"; setTimeout(() => $("#pausenbar").classList.remove("an"), 4000); }
+    if (rest <= 0) { clearInterval(pausenTimer); pausenTon(); vibrieren([200, 100, 200]); sag("Pause vorbei. Nächster Satz!"); $("#pausen-text").textContent = "Los geht's!"; setTimeout(() => $("#pausenbar").classList.remove("an"), 4000); }
   };
   tick(); pausenTimer = setInterval(tick, 1000);
 }
@@ -657,9 +691,10 @@ $("#btn-einst").onclick = () => {
   $("#e-start").value = e.start; $("#e-ziel").value = e.ziel; $("#e-tage").value = e.tage; $("#e-grund").value = e.grund || "";
   $("#e-plaene").innerHTML = ""; (e.plaene || []).forEach(planZeile);
   $("#e-ansage").value = geraet.ansage; $("#e-vibration").checked = geraet.vibration; $("#e-strenge").value = geraet.strenge;
-  for (const [id, k] of [["tempo", "tempo"], ["toene", "toene"], ["autopause", "autoPause"], ["autospeichern", "autoSpeichern"], ["kamerastart", "kameraStart"],
-    ["akzent", "akzent"], ["schrift", "schrift"], ["startseite", "startseite"]]) $("#e-" + id).value = String(geraet[k]);
-  for (const [id, k] of [["wach", "wach"], ["tab-essen", "tabEssen"], ["tab-koerper", "tabKoerper"], ["rang", "rangZeigen"]]) $("#e-" + id).checked = geraet[k] !== false;
+  for (const [id, k] of EINST_AUSWAHL) $("#e-" + id).value = String(geraet[k]);
+  for (const [id, k] of EINST_HAKEN) $("#e-" + id).checked = geraet[k] !== false;
+  $("#e-version").textContent = `Version ${APP_VERSION}`;
+  einstMenue();
   $("#e-satzanteil").value = String(e.satzAnteil || 50); $("#e-testabstand").value = String(e.testAbstand || 14);
   $("#e-kcal").value = e.kcalZiel || ""; $("#e-eiweiss").value = e.eiweissZiel || ""; $("#e-trinken").value = e.trinkZiel || ""; $("#e-schritte").value = e.schritteZiel || "";
   const letztesGewicht = Object.entries(D.koerper).filter(([, k]) => k.gewicht).sort().pop();
@@ -678,6 +713,41 @@ $("#r-rechnen").onclick = () => {
   $("#r-ergebnis").innerHTML = `${tausender(kcal)} kcal <small>und ${eiweiss} g Eiweiß am Tag (1,6 g pro kg)</small>`;
 };
 $("#e-abbruch").onclick = () => $("#d-einst").close();
+// Einstellungen als Menü: erst die Bereiche mit Kurzfassung, antippen öffnet den Bereich
+const EINST_AUSWAHL = [["ansage", "ansage"], ["strenge", "strenge"], ["tempo", "tempo"], ["toene", "toene"], ["autopause", "autoPause"], ["autospeichern", "autoSpeichern"],
+  ["kamerastart", "kameraStart"], ["akzent", "akzent"], ["schrift", "schrift"], ["startseite", "startseite"], ["thema", "thema"], ["pausenton", "pausenTon"],
+  ["ansagelaut", "ansageLaut"], ["schnellsatz", "schnellSatz"], ["pausensatz", "pausenSatz"], ["wasser", "wasser"]];
+const EINST_HAKEN = [["vibration", "vibration"], ["wach", "wach"], ["tab-essen", "tabEssen"], ["tab-koerper", "tabKoerper"], ["rang", "rangZeigen"], ["animationen", "animationen"],
+  ["feiern", "feiern"], ["spiel", "spiel"], ["striche", "striche"], ["vergleichzeigen", "vergleichZeigen"], ["hinweiszeigen", "hinweisZeigen"], ["wochenstreifen", "wochenstreifen"]];
+const auswahlText = id => { const o = $("#e-" + id); return o?.selectedOptions?.[0]?.textContent.replace(" (Standard)", "") || ""; };
+const EINST_SEITEN = [
+  ["challenge", "🎯", "Challenge", () => `${$("#e-ziel").value} pro Tag · ${$("#e-tage").value} Tage · ${$$(".planzeile").length} Pläne`],
+  ["training", "💪", "Training", () => `Pause nach Satz: ${auswahlText("autopause")} · Satzgröße ${$("#e-satzanteil").value} % · Max-Test alle ${$("#e-testabstand").value} Tage`],
+  ["kamera", "📷", "Kamera und Zählen", () => `Strenge ${auswahlText("strenge")} · speichern nach ${auswahlText("autospeichern")}`],
+  ["toene", "🔊", "Töne und Ansagen", () => `Ansage ${auswahlText("ansage")} · Töne ${auswahlText("toene")} · ${auswahlText("pausenton")}`],
+  ["darstellung", "🎨", "Darstellung", () => `${auswahlText("thema")} · ${auswahlText("akzent")} · Schrift ${auswahlText("schrift")}`],
+  ["startseite", "🧩", "Seiten anpassen", () => { const weg = EINST_HAKEN.filter(([id]) => ["tab-essen", "tab-koerper", "rang", "striche", "vergleichzeigen", "hinweiszeigen", "wochenstreifen"].includes(id) && !$("#e-" + id).checked).length;
+    return `Start: ${auswahlText("startseite")}${weg ? ` · ${weg} ausgeblendet` : " · alles sichtbar"}`; }],
+  ["essen", "🍽️", "Essen und Trinken", () => `${$("#e-kcal").value ? `${tausender(+$("#e-kcal").value)} kcal` : "kein kcal-Ziel"} · Trinken ${$("#e-trinken").value ? zahlDe(+$("#e-trinken").value / 1000) + " L" : "–"} · Wasser ${auswahlText("wasser")}`],
+  ["ki", "🤖", "KI für Fotos", () => laden("lz_gemini_key", "") ? "Gemini-Schlüssel eingetragen" : "noch kein Schlüssel"],
+  ["daten", "💾", "Daten und Sicherung", () => D.meta.letzteSicherung ? `letzte Sicherung ${datumLang(D.meta.letzteSicherung.slice(0, 10))}` : "noch keine Sicherung"],
+  ["info", "ℹ️", "Über die App", () => `Version ${APP_VERSION}`],
+];
+function einstMenue() {
+  $("#e-titel").textContent = "Einstellungen"; $("#e-zurueck").hidden = true; $("#e-menue").hidden = false;
+  $$(".einst-seite").forEach(x => x.hidden = true);
+  $("#e-menue").innerHTML = EINST_SEITEN.map(([id, ic, name, info]) => `<li><button type="button" data-seite="${id}"><span class="ic" aria-hidden="true">${ic}</span><span class="t">${name}<small>${esc(info())}</small></span><span class="pf" aria-hidden="true">›</span></button></li>`).join("");
+  $$("#e-menue [data-seite]").forEach(b => b.onclick = () => einstSeite(b.dataset.seite));
+}
+function einstSeite(id) {
+  const x = EINST_SEITEN.find(e => e[0] === id);
+  $("#e-titel").textContent = x[2]; $("#e-zurueck").hidden = false; $("#e-menue").hidden = true;
+  $$(".einst-seite").forEach(el => el.hidden = el.dataset.seite !== id);
+  $("#d-einst .bogen").scrollTop = 0;
+}
+$("#e-zurueck").onclick = einstMenue;
+$("#e-ton-test").onclick = () => pausenTon($("#e-pausenton").value);
+$("#e-neues").onclick = () => { $("#d-einst").close(); neuigkeitenZeigen(NEUIGKEITEN); };
 $("#e-speichern").onclick = () => {
   const ganz = (id, min, max, std) => { const v = parseInt($(id).value, 10); return v >= min && v <= max ? v : std; };
   const e = D.einstellungen;
@@ -690,10 +760,8 @@ $("#e-speichern").onclick = () => {
     kcalZiel: ganz("#e-kcal", 0, 10000, 0), eiweissZiel: ganz("#e-eiweiss", 0, 500, 0), trinkZiel: ganz("#e-trinken", 0, 8000, 0), schritteZiel: ganz("#e-schritte", 0, 100000, 0),
     rechner: { gewicht: $("#r-gewicht").value, groesse: $("#r-groesse").value, alter: $("#r-alter").value, geschlecht: $("#r-geschlecht").value, aktiv: $("#r-aktiv").value, ziel: $("#r-ziel").value },
   } });
-  Object.assign(geraet, { ansage: $("#e-ansage").value, vibration: $("#e-vibration").checked, strenge: $("#e-strenge").value,
-    tempo: $("#e-tempo").value, toene: $("#e-toene").value, autoPause: +$("#e-autopause").value, autoSpeichern: +$("#e-autospeichern").value,
-    kameraStart: $("#e-kamerastart").value, wach: $("#e-wach").checked, akzent: $("#e-akzent").value, schrift: $("#e-schrift").value,
-    startseite: $("#e-startseite").value, tabEssen: $("#e-tab-essen").checked, tabKoerper: $("#e-tab-koerper").checked, rangZeigen: $("#e-rang").checked });
+  for (const [id, k] of EINST_AUSWAHL) geraet[k] = typeof GERAET_STANDARD[k] === "number" ? +$("#e-" + id).value : $("#e-" + id).value;
+  for (const [id, k] of EINST_HAKEN) geraet[k] = $("#e-" + id).checked;
   if (geraet.startseite === "essen" && !geraet.tabEssen || geraet.startseite === "koerper" && !geraet.tabKoerper) geraet.startseite = "heute";
   merken("lz_geraet", geraet); darstellungAnwenden(); zeichne();
   $("#d-einst").close(); toast("Gespeichert");
@@ -762,9 +830,12 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["🧭", "Übersichtlicher", "Jede Seite hat oben Unter-Reiter – keine endlos langen Seiten mehr. Tipps klappen auf, die Einstellungen sind nach Themen sortiert.", "2026.12.15-6"],
+  ["🎨", "Neues Aussehen und mehr Einstellungen", "Hell, dunkel oder schwarz, Wochenstreifen, Kalorien-Ring und Symbole unten. Unter ⚙ lassen sich jetzt auch Spiel-Elemente, Animationen, Kreidestriche, Schnellknöpfe, Pausenzeiten, Pausenton und Wasser-Knöpfe einstellen.", "2026.12.15-6"],
+  ["✏️", "Sätze ändern", "Zahl eines Satzes unter „Heute eingetragen“ antippen, um sie zu korrigieren. Bei der Kamera gibt es jetzt auch +1, falls sie einen verpasst.", "2026.12.15-6"],
   ["⚙️", "Mehr Einstellungen", "Pause-Timer startet auf Wunsch nach jedem Satz, Farbe und Schriftgröße, Startseite, Bereiche ausblenden, Töne und Sprechtempo, Kamera-Optionen, Max-Test-Abstand und Satzgröße.", "2026.12.15-5"],
   ["🏅", "Körper-Rang mit Muskel-Figur", "Unter Verlauf: Jeder Muskel hat einen Rang von Holz bis Titan – aus deinem besten Satz und wie viel du pro Woche trainierst. Muskel antippen zeigt, was bis zum nächsten Rang fehlt.", "2026.12.15-4"],
-  ["🧗", "Klimmzüge und Rudern", "Neu unter Weitere Übungen – für Rücken und Bizeps, die bei Liegestützen fast nichts abbekommen.", "2026.12.15-4"],
+  ["🧗", "Klimmzüge und Rudern", "Neu unter Training → Übungen – für Rücken und Bizeps, die bei Liegestützen fast nichts abbekommen.", "2026.12.15-4"],
   ["🍽️", "Kalorien-Vorschläge beim Eintippen", "Schreib z. B. „Flasche Cola“ oder „2 Brezeln“ – die App schlägt Menge und Kalorien vor. Antippen übernimmt alles.", "2026.12.15-3"],
   ["✏️", "Einträge ändern und Kalorien nachtragen", "Tipp einen Essens-Eintrag an, um ihn zu ändern. Einträge ohne Kalorien zeigt die App oben mit Vorschlag zum Übernehmen.", "2026.12.15-3"],
   ["🤖", "Android-App mit Health Connect", "Unter ⚙ gibt es 100 × 100 als App – sie holt Schlaf und Schritte automatisch aus Samsung Health.", "2026.12.14-4"],
@@ -780,7 +851,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.15-5" → [2026, 12, 15, 5]
+// Versionen vergleichen: "2026.12.15-6" → [2026, 12, 15, 6]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);

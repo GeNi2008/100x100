@@ -455,9 +455,6 @@ details.mehr summary { cursor:pointer; color:var(--kreide-2); padding:6px 0; }
 #verbrauch .knopfzeile { display:flex; gap:14px; flex-wrap:wrap; }
 #k-form { color:var(--band); font-size:15px; font-weight:600; margin-top:2px; }
 #k-form:empty { display:none; }
-#k-tipp { margin-top:8px; background:rgba(240,195,60,.14); border-left:4px solid var(--band); border-radius:8px; padding:10px 12px; font-size:15px; line-height:1.4; }
-#k-tipp:empty { display:none; }
-#k-tipp b { color:var(--band); margin-right:4px; }
 .zelle.jokertag { border-color:var(--blau); color:var(--blau); background:rgba(134,185,220,.14); }
 .zelle.jokertag::after { content:"❄"; position:absolute; right:2px; top:0; font-size:10px; }
 .tagnr, .serie, .lvl { white-space:nowrap; }

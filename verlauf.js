@@ -73,18 +73,6 @@ RENDER.push(function zeichneVerlauf() {
   if (a.liste.length > 1) svg += `<text x="${W}" y="${H - 2}" fill="#6f827b" font-size="11" text-anchor="end">Tag ${a.liste.length}</text>`;
   $("#diagramm").innerHTML = svg;
 
-  // Form: Anteil sauberer Liegestütze pro Tag (Kamera von der Seite)
-  const formTage = Object.keys(D.tage).sort().map(d => [d, formTag(d)]).filter(([, f]) => f);
-  const seit7 = plusTage(heuteIso(), -6), woche = formTage.filter(([d]) => d >= seit7), basisF = woche.length ? woche : formTage.slice(-7);
-  if (basisF.length) {
-    const n = basisF.reduce((s, [, f]) => s + f.n, 0), schnitt = Math.round(basisF.reduce((s, [, f]) => s + f.form * f.n, 0) / n);
-    const fehler = {}; for (const [, f] of basisF) for (const [k, c] of Object.entries(f.fehler)) fehler[k] = (fehler[k] || 0) + c;
-    const hf = haeufigsterFehler(fehler);
-    $("#form-text").textContent = `${woche.length ? "Letzte 7 Tage" : "Zuletzt"}: Form ${schnitt} % bei ${tausender(n)} gefilmten Liegestützen.` +
-      (hf ? ` Häufigster Fehler: ${FEHLERNAME[hf[0]] || hf[0]} (${hf[1]}×).` : " Keine Fehler – sauber!");
-  } else $("#form-text").textContent = "Lass die Kamera von der Seite zählen, dann siehst du hier, wie sauber deine Liegestütze sind.";
-  linienChart($("#form-chart"), formTage.map(([d, f]) => [d, f.form]), { nachkomma: 0, einheit: "%", leer: "" });
-
   // Max-Tests
   const t = D.tests;
   $("#tests-text").textContent = t.length ? `${t.length} ${t.length === 1 ? "Test" : "Tests"}, zuletzt ${t[t.length - 1].n} am Stück${t.length > 1 ? ` (${t[t.length - 1].n - t[0].n >= 0 ? "+" : ""}${t[t.length - 1].n - t[0].n} seit dem ersten)` : ""}.` : "Noch kein Max-Test. Starte ihn unter Training.";

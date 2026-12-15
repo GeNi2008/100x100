@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.15-1";
+const APP_VERSION = "2026.12.15-2";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -42,16 +42,7 @@ function breite(svg, h) { const w = Math.max(240, Math.round(svg.clientWidth || 
 const ARTEN = [["normal", "Normal"], ["eng", "Eng"], ["weit", "Weit"], ["erhoeht", "Füße erhöht"],
   ["langsam", "Langsam"], ["handrelease", "Hand-Release"], ["knie", "Auf Knien"]];
 const ARTNAME = Object.fromEntries(ARTEN);
-const SATZ_FELDER = ["art", "plan", "quelle", "sauber", "tempo", "form", "fehler"];
-const FEHLERNAME = { haengt: "Hüfte hängt", po: "Po zu hoch", flach: "nicht tief genug", oben: "oben nicht gestreckt",
-  kopf: "Kopf hängt", nacken: "Blick nach vorne", schnell: "zu schnell" };
-function haeufigsterFehler(fehler) { const k = Object.keys(fehler || {}).sort((a, b) => fehler[b] - fehler[a])[0]; return k ? [k, fehler[k]] : null; }
-function formTag(datum) {                              // Form-Note eines Tages: Kamera-Sätze mit Note, nach Anzahl gewichtet
-  const s = (D.tage[datum]?.saetze || []).filter(x => x.form != null), n = s.reduce((q, x) => q + x.n, 0);
-  if (!n) return null;
-  const fehler = {}; for (const x of s) for (const [k, c] of Object.entries(x.fehler || {})) fehler[k] = (fehler[k] || 0) + c;
-  return { form: Math.round(s.reduce((q, x) => q + x.form * x.n, 0) / n), n, fehler };
-}
+const SATZ_FELDER = ["art", "plan", "quelle", "sauber", "tempo"];
 const VARIANTEN = {
   1: ["Langsam", "3 Sekunden runter, zügig hoch. Macht jeden Liegestütz schwerer."],
   2: ["Normal", "Saubere Technik, Ellbogen schräg nach hinten."],
@@ -114,7 +105,7 @@ function ergaenzen(d) {                               // ältere Stände auf den
 }
 const HATTE_DATEN = localStorage.getItem("lz_daten") != null;
 let D = ergaenzen(laden("lz_daten", null) || leereDaten());
-let geraet = Object.assign({ ansage: "10", vibration: true, strenge: "normal", formTipps: true }, laden("lz_geraet", {}));
+let geraet = Object.assign({ ansage: "10", vibration: true, strenge: "normal" }, laden("lz_geraet", {}));
 let speicherVoll = false;
 
 function speichern() {
@@ -384,8 +375,7 @@ function zeigeSaetze(ul, saetze, leerText) {
   if (!saetze.length) { ul.innerHTML = `<li class="leer">${leerText}</li>`; return; }
   ul.innerHTML = saetze.map(s => {
     const was = [s.plan, s.art && s.art !== "normal" ? ARTNAME[s.art] || s.art : "", s.quelle === "kamera" ? "Kamera" : "",
-      s.form != null ? `Form ${s.form} %` : s.sauber != null ? `${s.sauber}/${s.n} gerade` : "",
-      (f => f ? `${f[1]}× ${FEHLERNAME[f[0]] || f[0]}` : "")(haeufigsterFehler(s.fehler)), s.tempo ? `${zahlDe(s.tempo)} s/Wdh.` : ""].filter(Boolean).join(", ");
+      s.sauber != null ? `${s.sauber}/${s.n} gerade` : "", s.tempo ? `${zahlDe(s.tempo)} s/Wdh.` : ""].filter(Boolean).join(", ");
     return `<li><span class="uhr">${(s.zeit || "").slice(11, 16) || "–"}</span><span class="n">${s.n}</span><span class="was">${esc(was)}</span>
       <button class="weg" data-weg="${esc(s.id)}" aria-label="Satz mit ${s.n} löschen">×</button></li>`;
   }).join("");
@@ -409,7 +399,7 @@ function neuerSatz(n, extra = {}) {
   aktion(a);
   if (extra.test) aktion({ typ: "test", id: neueId(), datum, n });
   vibrieren(30);
-  if (!extra.still) toast(`${n} eingetragen${extra.form != null ? ` · Form ${extra.form} %` : ""}`, () => aktion({ typ: "loeschen", id: a.id }));
+  if (!extra.still) toast(`${n} eingetragen`, () => aktion({ typ: "loeschen", id: a.id }));
   return a.id;
 }
 function uebungSpeichern(typ, n, quelle) {
@@ -643,7 +633,7 @@ $("#btn-einst").onclick = () => {
   const e = D.einstellungen, r = e.rechner || {};
   $("#e-start").value = e.start; $("#e-ziel").value = e.ziel; $("#e-tage").value = e.tage; $("#e-grund").value = e.grund || "";
   $("#e-plaene").innerHTML = ""; (e.plaene || []).forEach(planZeile);
-  $("#e-ansage").value = geraet.ansage; $("#e-vibration").checked = geraet.vibration; $("#e-strenge").value = geraet.strenge; $("#e-formtipps").checked = geraet.formTipps !== false;
+  $("#e-ansage").value = geraet.ansage; $("#e-vibration").checked = geraet.vibration; $("#e-strenge").value = geraet.strenge;
   $("#e-kcal").value = e.kcalZiel || ""; $("#e-eiweiss").value = e.eiweissZiel || ""; $("#e-trinken").value = e.trinkZiel || ""; $("#e-schritte").value = e.schritteZiel || "";
   const letztesGewicht = Object.entries(D.koerper).filter(([, k]) => k.gewicht).sort().pop();
   $("#r-gewicht").value = letztesGewicht ? letztesGewicht[1].gewicht : (r.gewicht || ""); $("#r-groesse").value = r.groesse || ""; $("#r-alter").value = r.alter || "";
@@ -672,7 +662,7 @@ $("#e-speichern").onclick = () => {
     kcalZiel: ganz("#e-kcal", 0, 10000, 0), eiweissZiel: ganz("#e-eiweiss", 0, 500, 0), trinkZiel: ganz("#e-trinken", 0, 8000, 0), schritteZiel: ganz("#e-schritte", 0, 100000, 0),
     rechner: { gewicht: $("#r-gewicht").value, groesse: $("#r-groesse").value, alter: $("#r-alter").value, geschlecht: $("#r-geschlecht").value, aktiv: $("#r-aktiv").value, ziel: $("#r-ziel").value },
   } });
-  geraet = { ansage: $("#e-ansage").value, vibration: $("#e-vibration").checked, strenge: $("#e-strenge").value, formTipps: $("#e-formtipps").checked }; merken("lz_geraet", geraet);
+  geraet = { ansage: $("#e-ansage").value, vibration: $("#e-vibration").checked, strenge: $("#e-strenge").value }; merken("lz_geraet", geraet);
   $("#d-einst").close(); toast("Gespeichert");
 };
 $("#e-ki").onclick = () => { $("#d-einst").close(); kiSchluesselBogen(); };
@@ -727,10 +717,10 @@ function obsidianText() {
     `| **Gewohnheit** | ${Math.round(a.gewohnheit * 100)} % |`, `| **Joker** | ${a.joker} übrig, ${a.jokerGenutzt}× genutzt |`,
     `| **Abzeichen** | ${typeof abzeichen === "function" ? ABZEICHEN.filter(z => abzeichen(D)[z.id]).map(z => `${z.icon} ${z.name}`).join(", ") || "noch keine" : "–"} |`,
     `| **Ziel erreicht** | ${a.ende ? datumLang(a.ende) : "geschafft 🏆"} |`, "",
-    "Gehört zu [[100 Liegestütze]].", "", "## Tage", "| Tag | Datum | Liegestütze | Sätze | Form | kcal | Schlaf | Gewicht |", "|---|---|---|---|---|---|---|---|"];
+    "Gehört zu [[100 Liegestütze]].", "", "## Tage", "| Tag | Datum | Liegestütze | Sätze | kcal | Schlaf | Gewicht |", "|---|---|---|---|---|---|---|"];
   for (const i of [...a.liste].reverse()) {
     const kcal = (D.essen[i.datum] || []).reduce((s, e) => s + (e.kcal || 0), 0);
-    zeilen.push(`| ${i.nr} | ${datumDe(i.datum)} | ${i.summe}${i.geschafft ? " ✅" : i.pause ? " ⏸️" : ""} | ${i.saetze.length} | ${(f => f ? `${f.form} %` : "")(formTag(i.datum))} | ${kcal ? tausender(kcal) : ""} | ${D.schlaf[i.datum]?.stunden ? zahlDe(D.schlaf[i.datum].stunden) + " h" : ""} | ${D.koerper[i.datum]?.gewicht ? zahlDe(D.koerper[i.datum].gewicht) + " kg" : ""} |`);
+    zeilen.push(`| ${i.nr} | ${datumDe(i.datum)} | ${i.summe}${i.geschafft ? " ✅" : i.pause ? " ⏸️" : ""} | ${i.saetze.length} | ${kcal ? tausender(kcal) : ""} | ${D.schlaf[i.datum]?.stunden ? zahlDe(D.schlaf[i.datum].stunden) + " h" : ""} | ${D.koerper[i.datum]?.gewicht ? zahlDe(D.koerper[i.datum].gewicht) + " kg" : ""} |`);
   }
   zeilen.push("", "---", "← [[100 Liegestütze]] · [[Übersicht]]", "");
   return zeilen.join("\n");
@@ -738,7 +728,6 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
-  ["🎯", "Form-Check mit Note und Tipp", "Die Kamera achtet jetzt auch auf den Kopf, ob du ganz runter gehst und oben ganz durchdrückst. Nach jedem Satz gibt es eine Form-Note und einen Tipp, den Verlauf siehst du unter Verlauf → Form."],
   ["🤖", "Android-App mit Health Connect", "Unter ⚙ gibt es 100 × 100 als App – sie holt Schlaf und Schritte automatisch aus Samsung Health."],
   ["📱", "Kamera zählt jetzt auch von vorne", "Handy ca. 1 m vor den Kopf auf den Boden stellen – die App erkennt selbst, ob sie von vorne oder von der Seite filmt."],
   ["❄", "Joker für deine Serie", "Alle 7 geschafften Tage am Stück bekommst du einen Joker (höchstens 2). Fehlt mal ein Tag, rettet er automatisch deine Serie."],

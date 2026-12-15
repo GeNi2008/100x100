@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.15-1">
+<link rel="stylesheet" href="style.css?v=2026.12.15-2">
 </head>
 <body data-tab="heute">
 
@@ -217,9 +217,6 @@
     <div class="abzeichen" id="abzeichen"></div>
     <h3>Bester Satz pro Tag</h3>
     <svg id="diagramm" class="chart" viewBox="0 0 520 130" aria-label="Bester Satz pro Tag"></svg>
-    <h3>Form</h3>
-    <p class="leise" id="form-text" style="margin:0"></p>
-    <svg id="form-chart" class="chart" viewBox="0 0 520 130" aria-label="Form pro Tag"></svg>
     <h3>Max-Tests</h3>
     <p class="leise" id="tests-text" style="margin:0"></p>
     <svg id="tests-chart" class="chart" viewBox="0 0 520 130" aria-label="Max-Tests"></svg>
@@ -238,9 +235,8 @@
         <li>Die App zählt, wenn der Ellbogen unten stark gebeugt und oben fast gestreckt ist. Halbe Liegestütze zählen nicht.</li>
         <li>Nach ein paar Sekunden Pause speichert sie den Satz selbst. Du kannst einfach liegen bleiben und weitermachen.</li>
         <li><b>Android-App:</b> Unter ⚙ gibt es 100 × 100 auch als App. Die holt Schlaf und Schritte automatisch aus Health Connect – dafür in Samsung Health unter Einstellungen → Health Connect das Teilen von Schlaf und Schritten einschalten.</li>
-        <li><b>Von vorne geht auch:</b> Handy etwa 1 m vor deinen Kopf auf den Boden stellen (an eine Flasche lehnen), Kamera schaut dich an. Schultern und beide Hände müssen zu sehen sein. Von vorne kann die App Körperlinie und Kopf nicht prüfen und gibt keine Form-Note – dafür seitlich filmen.</li>
-        <li><b>Form-Check:</b> Bei Liegestützen achtet die Kamera auf die Körperlinie (Hüfte hängt durch oder Po zu hoch), den Kopf, ob du ganz runter gehst, ob du oben ganz durchdrückst und aufs Tempo. Während des Satzes sagt sie Bescheid und markiert Fehler rot. Bei „streng“ zählt ein Liegestütz mit krummem Körper gar nicht.</li>
-        <li>Nach jedem Satz gibt es eine <b>Form-Note</b>: wie viele deiner Liegestütze ganz sauber waren. Dazu ein Tipp zum häufigsten Fehler. Wie sich deine Form entwickelt, siehst du unter Verlauf → Form. Ausschalten: ⚙ → Form-Tipp nach jedem Satz.</li>
+        <li><b>Von vorne geht auch:</b> Handy etwa 1 m vor deinen Kopf auf den Boden stellen (an eine Flasche lehnen), Kamera schaut dich an. Schultern und beide Hände müssen zu sehen sein. Von vorne kann die App die Körperlinie nicht prüfen – dafür seitlich filmen.</li>
+        <li>Bei Liegestützen achtet die Kamera auch auf die Körperlinie: Hängt die Hüfte durch oder ist der Po zu hoch, sagt sie Bescheid und markiert die Linie rot. Bei „streng“ zählt so ein Liegestütz gar nicht.</li>
         <li>Zählt sie zu streng oder zu locker: ⚙ → Kamera-Strenge.</li>
       </ul>
     </section>
@@ -348,7 +344,6 @@
     <div id="k-status">Kamera startet …</div>
     <div id="k-info">Handy seitlich hinstellen (1,5–2 m, ganzer Körper im Bild) oder vor dich (ca. 1 m vor den Kopf, Schultern und Hände im Bild). Die App erkennt selbst, von wo sie filmt.</div>
     <div id="k-form"></div>
-    <div id="k-tipp" aria-live="polite"></div>
     <div id="k-auto"><span id="k-auto-text"></span><button id="k-weiter">Weiter zählen</button></div>
   </div>
 </div>
@@ -468,7 +463,6 @@
   <div class="zeile"><label for="e-ansage">Ansage</label>
     <select id="e-ansage"><option value="aus">aus</option><option value="10">alle 10</option><option value="1">jede Wiederholung</option></select></div>
   <div class="zeile"><label for="e-vibration">Vibration</label><input type="checkbox" id="e-vibration"></div>
-  <div class="zeile"><label for="e-formtipps">Form-Tipp nach jedem Satz</label><input type="checkbox" id="e-formtipps"></div>
 
   <h3>Ziele Essen und Trinken</h3>
   <div class="feldgitter">
@@ -588,12 +582,12 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.15-1"></script>
-<script src="essen.js?v=2026.12.15-1"></script>
-<script src="koerper.js?v=2026.12.15-1"></script>
-<script src="verlauf.js?v=2026.12.15-1"></script>
-<script src="motivation.js?v=2026.12.15-1"></script>
-<script src="workout.js?v=2026.12.15-1"></script>
+<script src="app.js?v=2026.12.15-2"></script>
+<script src="essen.js?v=2026.12.15-2"></script>
+<script src="koerper.js?v=2026.12.15-2"></script>
+<script src="verlauf.js?v=2026.12.15-2"></script>
+<script src="motivation.js?v=2026.12.15-2"></script>
+<script src="workout.js?v=2026.12.15-2"></script>
 <script>start();</script>
 </body>
 </html>

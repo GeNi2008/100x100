@@ -1,6 +1,6 @@
 // Kamera zählt mit: MediaPipe Pose erkennt den Körper, zaehllogik.mjs zählt, nach einer Pause wird der Satz gespeichert.
 import { FilesetResolver, PoseLandmarker } from "./mp/vision_bundle.mjs";
-import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.15-1";
+import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.15-2";
 
 const $ = s => document.querySelector(s);
 const LZ = window.LZ;
@@ -32,7 +32,7 @@ export async function oeffne(welche = "liegestuetz", opt = {}) {
   z = new RepZaehler({ uebung, strenge: LZ.geraet.strenge || "normal" }); basis = z.stand();
   $("#kamera").classList.add("an");
   $("#k-titel").textContent = (optTest ? "Max-Test: " : "") + UEBUNGEN[uebung].name;
-  $("#k-auto").classList.remove("an"); zeigeTipp(null);
+  $("#k-auto").classList.remove("an");
   $("#k-info").textContent = uebung === "situp" ? "Handy seitlich auf den Boden stellen, 1,5–2 m weg. Ganzer Körper ins Bild."
     : "Handy quer hinstellen, 1,5–2 m seitlich von dir. Du musst ganz zu sehen sein.";
   anzeigen();
@@ -50,9 +50,7 @@ function anzeigen() {
   const n = satz();
   if (z && uebung === "liegestuetz") {
     const w = z.satzWerte(basis);
-    const teile = [w.form != null ? `Form ${w.form} %` : "", w.sauber != null ? `Körper gerade: ${w.sauber} von ${w.n}` : "",
-      w.tempo ? `${String(w.tempo).replace(".", ",")} s pro Liegestütz` : ""].filter(Boolean);
-    const kf = $("#k-form"); if (kf) kf.textContent = w.n > 0 && teile.length ? teile.join(" · ") : z.abgelehnt ? `${z.abgelehnt} nicht gezählt (Körper nicht gerade)` : "";
+    const kf = $("#k-form"); if (kf) kf.textContent = w.n > 0 && w.sauber != null ? `Körper gerade: ${w.sauber} von ${w.n}${w.tempo ? ` · ${String(w.tempo).replace(".", ",")} s pro Liegestütz` : ""}` : z.abgelehnt ? `${z.abgelehnt} nicht gezählt (Körper nicht gerade)` : "";
   }
   if (uebung === "liegestuetz" && !optTest) {
     const rest = LZ.ziel() - LZ.heuteSumme() - n;
@@ -65,22 +63,10 @@ function speichern(schliessen) {
   if (n <= 0) return;
   const w = z.satzWerte(basis);
   gespeichert = z.anzahl; basis = z.stand();
-  const tippAn = uebung === "liegestuetz" && LZ.geraet.formTipps !== false && w.tipp;
-  if (uebung === "liegestuetz") LZ.satz(n, { quelle: "kamera", test: optTest, sauber: w.sauber, tempo: w.tempo, form: w.form,
-    fehler: w.fehler && Object.keys(w.fehler).length ? w.fehler : null });
+  if (uebung === "liegestuetz") LZ.satz(n, { quelle: "kamera", test: optTest, sauber: w.sauber, tempo: w.tempo });
   else LZ.uebung(uebung, n);
-  if (!schliessen) { LZ.sag(`${n} gespeichert.${tippAn ? ` ${w.tipp.kurz}` : ""}`); anzeigen(); zeigeTipp(tippAn ? w : null); }
-  else if (tippAn) LZ.sag(`${w.form != null ? `Form ${w.form} Prozent. ` : ""}${w.tipp.kurz}`);
+  if (!schliessen) { LZ.sag(`${n} gespeichert`); anzeigen(); }
   if (optTest && !schliessen) zu(false);
-}
-
-// Form-Note und Tipp nach einem Satz (bleibt stehen, bis der nächste Liegestütz zählt)
-function zeigeTipp(w) {
-  const el = $("#k-tipp"); if (!el) return;
-  el.textContent = "";
-  if (!w?.tipp) return;
-  if (w.form != null) { const b = document.createElement("b"); b.textContent = `Form ${w.form} %`; el.append(b); }
-  el.append(w.tipp.text);
 }
 
 function schleife() {
@@ -94,7 +80,7 @@ function schleife() {
     const r = z.update(lm, t, v.videoWidth / v.videoHeight);
     zeichne(lm, r, v);
     if (r.gezaehlt) {
-      const n = satz(); anzeigen(); if (n === 1) zeigeTipp(null);
+      const n = satz(); anzeigen();
       LZ.vibrieren(n % 10 === 0 ? 120 : 30); LZ.piep(.06, 1000);
       const ziel = LZ.ziel(), gesamt = LZ.heuteSumme() + n;
       if (uebung === "liegestuetz" && !optTest && gesamt === ziel) LZ.sag(`${n}. Das sind die ${ziel} für heute!`);
@@ -102,8 +88,8 @@ function schleife() {
       countdownBis = 0; $("#k-auto").classList.remove("an");
     }
     const text = r.hinweis || (!r.erkannt ? "Suche dich …" : r.zustand === "gebeugt" ? (uebung === "situp" ? "Oben – wieder ablegen" : "Unten – und hoch!") : r.ansicht === "vorne" ? "Erkannt von vorne ✓" : "Erkannt ✓");
-    if (text !== status) { status = text; $("#k-status").textContent = text; if (r.hinweis && /Tiefer|Weiter|Hüfte|Po runter|Nicht gezählt|Kopf|Blick|durchdrücken/.test(r.hinweis) && t - letzteAnsage > 4000) { LZ.sag(r.hinweis.replace(/[!–]/g, ",")); letzteAnsage = t; } }
-    if (r.abgelehnt || r.flach || r.obenHalb) { LZ.vibrieren([30, 40, 30]); anzeigen(); }
+    if (text !== status) { status = text; $("#k-status").textContent = text; if (r.hinweis && /Tiefer|Weiter|Hüfte|Po runter|Nicht gezählt/.test(r.hinweis) && t - letzteAnsage > 4000) { LZ.sag(r.hinweis.replace(/[!–]/g, ",")); letzteAnsage = t; } }
+    if (r.abgelehnt) { LZ.vibrieren([30, 40, 30]); anzeigen(); }
     // Automatisch speichern, wenn ein paar Sekunden nichts mehr kommt
     if (satz() > 0 && t - z.letzteRep > AUTO_MS) {
       if (!countdownBis) { countdownBis = t + COUNTDOWN * 1000; $("#k-auto").classList.add("an"); }
@@ -135,11 +121,6 @@ function zeichne(lm, r, v) {
     const [s, h, f, k] = UEBUNGEN[uebung].linie[r.seite], fuss = (lm[f].visibility ?? 1) > .4 ? f : k;
     ctx.strokeStyle = "#e8604a"; ctx.lineWidth = 7; ctx.beginPath();
     const [x1, y1] = P(s), [x2, y2] = P(h), [x3, y3] = P(fuss); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
-  }
-  if (r.kopf != null && r.seite && r.kopf < z.kopfGrenze) {                 // Kopf nicht gerade: Ohr–Schulter rot
-    const [o, s] = UEBUNGEN[uebung].kopf[r.seite];
-    ctx.strokeStyle = "#e8604a"; ctx.lineWidth = 7; ctx.beginPath();
-    const [x1, y1] = P(o), [x2, y2] = P(s); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
   }
   if (r.winkel != null && r.seite) {
     const [x, y] = P(UEBUNGEN[uebung].gelenk[r.seite][1]);

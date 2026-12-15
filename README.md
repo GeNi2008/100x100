@@ -2,7 +2,7 @@
 
 Eine kleine App für die Challenge „100 Tage, jeden Tag 100 Liegestütze“.
 
-- Kamera zählt Liegestütze, Kniebeugen und Sit-ups, achtet bei Liegestützen auf die Körperlinie und misst das Tempo
+- Kamera zählt Liegestütze, Kniebeugen und Sit-ups. Form-Check bei Liegestützen: Körperlinie, Kopf, Tiefe, oben durchdrücken und Tempo, mit Form-Note und Tipp nach jedem Satz und Verlauf der Form
 - Workouts: EMOM (jede Minute ein Satz) und „auf Zeit“ mit Pausenregel
 - Motivation: Serie mit Joker, Gewohnheitsstärke, Tagesringe, Wochen-Quests, 19 Abzeichen, Level, Bestwerte, Erkenntnisse
 - Tagesform aus Schlaf und Energie

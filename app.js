@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.15-6";
+const APP_VERSION = "2026.12.15-7";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -108,10 +108,11 @@ function ergaenzen(d) {                               // ältere Stände auf den
 const HATTE_DATEN = localStorage.getItem("lz_daten") != null;
 let D = ergaenzen(laden("lz_daten", null) || leereDaten());
 const GERAET_STANDARD = { ansage: "10", vibration: true, strenge: "normal", tempo: "normal", toene: "normal", autoPause: 0, autoSpeichern: 6,
-  kameraStart: "user", wach: true, akzent: "gelb", schrift: "normal", startseite: "heute", tabEssen: true, tabKoerper: true, rangZeigen: true,
+  kameraStart: "user", wach: true, akzent: "gelb", schrift: "normal", startseite: "start", kachelnAus: [], tabEssen: true, tabKoerper: true, rangZeigen: true,
   thema: "tafel", animationen: true, feiern: true, spiel: true, pausenTon: "piep", ansageLaut: "normal", schnellSatz: "5-10-20", pausenSatz: "normal",
   striche: true, vergleichZeigen: true, hinweisZeigen: true, wochenstreifen: true, wasser: "250-500" };
 let geraet = Object.assign({}, GERAET_STANDARD, laden("lz_geraet", {}));
+if (!geraet.mitStart) { if (geraet.startseite === "heute") geraet.startseite = "start"; geraet.mitStart = true; merken("lz_geraet", geraet); }   // neue Startseite einmalig als Start setzen
 /* Darstellung anwenden: Farbe, Schriftgröße, ausgeblendete Bereiche */
 const AKZENTE = { gelb: ["#f0c33c", "#2a2205"], gruen: ["#7fd18b", "#0f2613"], blau: ["#72b8f0", "#0b1d2c"], orange: ["#f29a4a", "#2b1505"], pink: ["#f291bd", "#2b0b1a"] };
 const AKZENTE_HELL = { gelb: ["#d99b00", "#1f1500"], gruen: ["#2e9a4e", "#ffffff"], blau: ["#2b7bd0", "#ffffff"], orange: ["#e0711a", "#ffffff"], pink: ["#d23f7c", "#ffffff"] };
@@ -693,6 +694,7 @@ $("#btn-einst").onclick = () => {
   $("#e-ansage").value = geraet.ansage; $("#e-vibration").checked = geraet.vibration; $("#e-strenge").value = geraet.strenge;
   for (const [id, k] of EINST_AUSWAHL) $("#e-" + id).value = String(geraet[k]);
   for (const [id, k] of EINST_HAKEN) $("#e-" + id).checked = geraet[k] !== false;
+  $("#e-kacheln").innerHTML = (typeof KACHELN !== "undefined" ? KACHELN : []).map(k => `<label><input type="checkbox" data-kachel="${k.id}"${(geraet.kachelnAus || []).includes(k.id) ? "" : " checked"}> ${k.ic} ${k.titel}</label>`).join("");
   $("#e-version").textContent = `Version ${APP_VERSION}`;
   einstMenue();
   $("#e-satzanteil").value = String(e.satzAnteil || 50); $("#e-testabstand").value = String(e.testAbstand || 14);
@@ -727,7 +729,8 @@ const EINST_SEITEN = [
   ["toene", "🔊", "Töne und Ansagen", () => `Ansage ${auswahlText("ansage")} · Töne ${auswahlText("toene")} · ${auswahlText("pausenton")}`],
   ["darstellung", "🎨", "Darstellung", () => `${auswahlText("thema")} · ${auswahlText("akzent")} · Schrift ${auswahlText("schrift")}`],
   ["startseite", "🧩", "Seiten anpassen", () => { const weg = EINST_HAKEN.filter(([id]) => ["tab-essen", "tab-koerper", "rang", "striche", "vergleichzeigen", "hinweiszeigen", "wochenstreifen"].includes(id) && !$("#e-" + id).checked).length;
-    return `Start: ${auswahlText("startseite")}${weg ? ` · ${weg} ausgeblendet` : " · alles sichtbar"}`; }],
+    const kw = $$("#e-kacheln [data-kachel]").filter(x => !x.checked).length + weg;
+    return `Beim Öffnen: ${auswahlText("startseite")}${kw ? ` · ${kw} ausgeblendet` : " · alles sichtbar"}`; }],
   ["essen", "🍽️", "Essen und Trinken", () => `${$("#e-kcal").value ? `${tausender(+$("#e-kcal").value)} kcal` : "kein kcal-Ziel"} · Trinken ${$("#e-trinken").value ? zahlDe(+$("#e-trinken").value / 1000) + " L" : "–"} · Wasser ${auswahlText("wasser")}`],
   ["ki", "🤖", "KI für Fotos", () => laden("lz_gemini_key", "") ? "Gemini-Schlüssel eingetragen" : "noch kein Schlüssel"],
   ["daten", "💾", "Daten und Sicherung", () => D.meta.letzteSicherung ? `letzte Sicherung ${datumLang(D.meta.letzteSicherung.slice(0, 10))}` : "noch keine Sicherung"],
@@ -762,6 +765,7 @@ $("#e-speichern").onclick = () => {
   } });
   for (const [id, k] of EINST_AUSWAHL) geraet[k] = typeof GERAET_STANDARD[k] === "number" ? +$("#e-" + id).value : $("#e-" + id).value;
   for (const [id, k] of EINST_HAKEN) geraet[k] = $("#e-" + id).checked;
+  geraet.kachelnAus = $$("#e-kacheln [data-kachel]").filter(x => !x.checked).map(x => x.dataset.kachel);
   if (geraet.startseite === "essen" && !geraet.tabEssen || geraet.startseite === "koerper" && !geraet.tabKoerper) geraet.startseite = "heute";
   merken("lz_geraet", geraet); darstellungAnwenden(); zeichne();
   $("#d-einst").close(); toast("Gespeichert");
@@ -830,6 +834,8 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["🏠", "Neue Startseite", "Beim Öffnen siehst du jetzt eine Übersicht: heutiger Stand, Kamera-Knopf, Wochenstreifen, was als Nächstes dran ist und Kacheln zu allen Bereichen. Kacheln lassen sich unter ⚙ → Seiten anpassen abwählen.", "2026.12.15-7"],
+  ["🧭", "Weniger Unter-Reiter", "Unter-Reiter gibt es nur noch, wo die Seite sonst sehr lang wäre (Training und Verlauf). Essen und Körper sind wieder eine Seite, die Tipps erreichst du über die Startseite.", "2026.12.15-7"],
   ["🧭", "Übersichtlicher", "Jede Seite hat oben Unter-Reiter – keine endlos langen Seiten mehr. Tipps klappen auf, die Einstellungen sind nach Themen sortiert.", "2026.12.15-6"],
   ["🎨", "Neues Aussehen und mehr Einstellungen", "Hell, dunkel oder schwarz, Wochenstreifen, Kalorien-Ring und Symbole unten. Unter ⚙ lassen sich jetzt auch Spiel-Elemente, Animationen, Kreidestriche, Schnellknöpfe, Pausenzeiten, Pausenton und Wasser-Knöpfe einstellen.", "2026.12.15-6"],
   ["✏️", "Sätze ändern", "Zahl eines Satzes unter „Heute eingetragen“ antippen, um sie zu korrigieren. Bei der Kamera gibt es jetzt auch +1, falls sie einen verpasst.", "2026.12.15-6"],
@@ -851,7 +857,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.15-6" → [2026, 12, 15, 6]
+// Versionen vergleichen: "2026.12.15-7" → [2026, 12, 15, 7]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);
@@ -890,8 +896,8 @@ window.addEventListener("resize", () => { clearTimeout(groesseTimer); groesseTim
 function start() {
   darstellungAnwenden();
   const h = location.hash.slice(1);
-  if (["essen", "koerper", "tage", "tipps"].includes(h)) tab(h);
-  else if (["essen", "koerper", "tage"].includes(geraet.startseite)) tab(geraet.startseite);
+  if (["start", "heute", "essen", "koerper", "tage", "tipps"].includes(h)) tab(h);
+  else tab(["heute", "essen", "koerper", "tage"].includes(geraet.startseite) ? geraet.startseite : "start");
   zeichne();
   let letzterTag = heuteIso();
   setInterval(() => { if (heuteIso() !== letzterTag) { letzterTag = heuteIso(); gezeichnet = -1; zeichne(); } }, 30000);

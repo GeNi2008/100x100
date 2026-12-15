@@ -10,7 +10,7 @@ Eine kleine App für die Challenge „100 Tage, jeden Tag 100 Liegestütze“.
 - Körper: Gewicht mit Trend, echter Verbrauch aus Essen und Gewichtstrend, Maße, Schlaf, Schritte, Samsung-Health-Import, Fortschrittsfotos
 
 - Körper-Rang: Rang pro Muskel (Holz bis Titan) aus bestem Satz und Wochenmenge, Figur vorne und hinten; Klimmzüge und Rudern als Übungen
-- Aufbau: Unter-Reiter auf jeder Seite, Tipps zum Aufklappen, Einstellungen als Menü; Themen Tafel (dunkel), Papier (hell), Schwarz und „wie das Handy“
+- Aufbau: Startseite mit Tagesstand, Wochenstreifen, „Als Nächstes“ und Kacheln zu allen Bereichen; Unter-Reiter nur bei Training und Verlauf; Tipps zum Aufklappen, Einstellungen als Menü; Themen Tafel (dunkel), Papier (hell), Schwarz und „wie das Handy“
 - Einstellungen: Pause-Timer nach jedem Satz, Satzgröße, Max-Test-Abstand, Kamera (Start, automatisch speichern, Bildschirm an), Töne, Sprechtempo, Farbe, Schriftgröße, Startseite, Bereiche ausblenden, Spiel-Elemente, Animationen, Erfolgsmeldungen, Kreidestriche, Schnellknöpfe, Pausenzeiten, Pausenton, Wasser-Knöpfe
 
 Alle Daten bleiben im Speicher des eigenen Handys. Läuft als Website (GitHub Pages) und lässt sich in Chrome als App installieren.

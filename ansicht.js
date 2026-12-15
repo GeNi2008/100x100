@@ -2,16 +2,17 @@
 /* Ansicht: Unter-Reiter statt endlos langer Seiten, Tipps zum Aufklappen, Wochenstreifen auf der Trainings-Seite.
    Häufigste Kritik in Bewertungen großer Fitness-Apps (MyFitnessPal, Fitbit): überladene Seiten, das Wichtige rutscht nach unten. */
 
+// Unter-Reiter nur dort, wo es wenige lange Abschnitte gibt (Nielsen Norman Group: Tabs für wenige lange Abschnitte,
+// viele kurze besser auf eine Seite oder zum Aufklappen). Essen und Körper sind kurz genug für eine Seite.
 const UNTERREITER = {
-  "p-heute": [["zaehlen", "Zählen", "✋"], ["uebungen", "Übungen", "🏋️"], ["ziele", "Ziele", "🎯"]],
-  "p-essen": [["heute", "Heute", "🍽️"], ["woche", "Woche", "📅"]],
-  "p-koerper": [["gewicht", "Gewicht", "⚖️"], ["schlaf", "Schlaf und Schritte", "😴"], ["fotos", "Fotos", "📸"]],
-  "p-tage": [["ueberblick", "Überblick", "📊"], ["rang", "Körper-Rang", "🏅"], ["tage", "100 Tage", "🗓️"], ["statistik", "Statistik", "📈"], ["erfolge", "Erfolge", "🏆"]],
+  "p-heute": [["zaehlen", "Liegestütze", "✋"], ["uebungen", "Weitere Übungen", "🏋️"]],
+  "p-tage": [["ueberblick", "Überblick", "📊"], ["rang", "Rang", "🏅"], ["zahlen", "Zahlen", "📈"], ["erfolge", "Erfolge", "🏆"]],
 };
 const unterGemerkt = laden("lz_unter", {});
 function unterZeigen(panelId, u, merkenAuch = true) {
   const p = document.getElementById(panelId); if (!p) return;
-  p.querySelectorAll(":scope > [data-u]").forEach(el => el.classList.toggle("u-weg", el.dataset.u !== u));
+  // als Attribut statt Klasse, weil manche Anzeigen ihre Klassen beim Neuzeichnen neu setzen
+  p.querySelectorAll(":scope > [data-u]").forEach(el => { if (el.dataset.u !== u) el.dataset.aus = ""; else delete el.dataset.aus; });
   p.querySelectorAll(":scope > .unterreiter button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.unter === u)));
   if (merkenAuch) { unterGemerkt[panelId] = u; merken("lz_unter", unterGemerkt); }
 }
@@ -79,3 +80,80 @@ RENDER.push(function zeichneKcalRing() {
   ring.classList.toggle("drueber", !!drueber);
   $("#kcal-ring-text").innerHTML = !ziel ? `<small>kein Ziel</small>` : drueber ? `<b>+${tausender(w.kcal - ziel)}</b><small>drüber</small>` : `<b>${tausender(ziel - w.kcal)}</b><small>übrig</small>`;
 });
+
+/* ---------- Startseite: heutiger Stand, ein klarer Start-Knopf und Kacheln zu allen Bereichen
+   (Muster aus Samsung Health, Apple Fitness und Fitbit: Kacheln antippen führt zum Bereich; Kacheln abwählbar) */
+function gehZu(t, u) { tab(t); if (u) unterZeigen(t === "tage" ? "p-tage" : "p-" + t, u); window.scrollTo(0, 0); }
+const KACHELN = [
+  { id: "essen", ic: "🍽️", titel: "Essen", zeigen: () => geraet.tabEssen !== false, ziel: ["essen"], daten: () => {
+      const w = tagesWerte(heuteIso()), z = D.einstellungen.kcalZiel;
+      return { wert: `${tausender(w.kcal)} kcal`, info: z ? (w.kcal <= z ? `noch ${tausender(z - w.kcal)}` : `${tausender(w.kcal - z)} drüber`) : "kein Ziel gesetzt", anteil: z ? w.kcal / z : null }; } },
+  { id: "trinken", ic: "💧", titel: "Trinken", zeigen: () => geraet.tabEssen !== false, ziel: ["essen"], daten: () => {
+      const w = tagesWerte(heuteIso()), z = D.einstellungen.trinkZiel, ml = String(geraet.wasser || "250-500").split("-")[0];
+      return { wert: `${zahlDe(w.trinken / 1000, 1)} L`, info: z ? `von ${zahlDe(z / 1000, 1)} L` : "getrunken", anteil: z ? w.trinken / z : null, knopf: [`+${ml}`, () => $("[data-wasser]")?.click()] }; } },
+  { id: "gewicht", ic: "⚖️", titel: "Gewicht", zeigen: () => geraet.tabKoerper !== false, ziel: ["koerper"], daten: () => {
+      const g = Object.entries(D.koerper).filter(([, k]) => k.gewicht).sort(([a], [b]) => a.localeCompare(b));
+      if (!g.length) return { wert: "–", info: "noch nichts eingetragen" };
+      const [d, k] = g[g.length - 1], vor = g.filter(([x]) => x <= plusTage(d, -7)).pop(), diff = vor ? k.gewicht - vor[1].gewicht : null;
+      return { wert: `${zahlDe(k.gewicht)} kg`, info: diff == null ? datumDe(d) : `${diff > 0 ? "+" : ""}${zahlDe(diff)} kg in 7 Tagen` }; } },
+  { id: "schlaf", ic: "😴", titel: "Schlaf", zeigen: () => geraet.tabKoerper !== false, ziel: ["koerper"], daten: () => {
+      const s = D.schlaf[heuteIso()] || {}, tf = typeof tagesform === "function" ? tagesform(heuteIso()) : null;
+      return { wert: s.stunden ? `${zahlDe(s.stunden)} h` : "–", info: tf ? `Tagesform ${tf.name}` : "letzte Nacht" }; } },
+  { id: "rang", ic: "🏅", titel: "Körper-Rang", zeigen: () => geraet.rangZeigen !== false && typeof rangAuswertung === "function", ziel: ["tage", "rang"], daten: () => {
+      const a = rangAuswertung(D);
+      return { wert: a.gesamt.text, chip: a.gesamt, info: a.gesamt.index < 0 ? "noch keine Sätze" : `stärkster: ${a.staerkster.name}` }; } },
+  { id: "tage", ic: "🗓️", titel: "100 Tage", zeigen: () => true, ziel: ["tage", "zahlen"], daten: () => {
+      const a = auswertung(D);
+      return { wert: `${a.geschafft} geschafft`, info: `Serie ${a.serie} · Rekord ${a.besteSerie}`, anteil: a.geschafft / a.dauer }; } },
+  { id: "level", ic: "⭐", titel: "Level", zeigen: () => geraet.spiel !== false, ziel: ["tage", "ueberblick"], daten: () => {
+      const x = xpAuswertung(D);
+      return { wert: `Level ${x.level}`, info: `noch ${tausender(x.bis - x.xp)} XP`, anteil: (x.xp - x.von) / (x.bis - x.von) }; } },
+  { id: "quests", ic: "🎯", titel: "Wochen-Quests", zeigen: () => geraet.spiel !== false && typeof questsJetzt === "function" && heuteIso() >= D.einstellungen.start, ziel: ["tage", "erfolge"], daten: () => {
+      const q = questsJetzt(), f = q.filter(x => x.fertig).length, offen = q.find(x => !x.fertig);
+      return { wert: `${f} von ${q.length}`, info: offen ? offen.titel : "alle geschafft ✓", anteil: f / q.length }; } },
+  { id: "uebungen", ic: "🏋️", titel: "Weitere Übungen", zeigen: () => true, ziel: ["heute", "uebungen"], daten: () => {
+      const l = D.uebungen[heuteIso()] || [], n = l.filter(u => u.typ !== "plank").reduce((x, u) => x + u.n, 0);
+      return { wert: n ? `${n} heute` : "–", info: "Kniebeugen, Sit-ups, Klimmzüge …" }; } },
+  { id: "tipps", ic: "💡", titel: "Tipps", zeigen: () => true, ziel: ["tipps"], daten: () => ({ wert: "Technik", info: "Kamera, Pausen, Essen" }) },
+];
+RENDER.push(function zeichneStart() {
+  const box = $("#start-kacheln"); if (!box) return;
+  const a = auswertung(D), h = a.heute, rest = a.ziel - h.summe;
+  $("#start-zahl").textContent = h.summe;
+  $("#start-rest").textContent = a.tagNr < 1 ? `Start am ${datumLang(a.start)}` : h.geschafft ? `von ${a.ziel} – Tag ${a.tagNr} geschafft ✓` : h.pause ? `von ${a.ziel} – heute Pause` : `von ${a.ziel} Liegestützen · noch ${rest}`;
+  $("#start-balken").style.width = `${Math.min(100, h.summe / a.ziel * 100)}%`;
+
+  // Heute dran: höchstens vier kurze Punkte
+  const dran = [], heute = heuteIso(), saetze = D.tage[heute]?.saetze || [];
+  if (!h.geschafft && !h.pause && a.tagNr >= 1) {
+    const p = (D.einstellungen.plaene || []).find(x => !saetze.some(s => s.plan === x.wenn));
+    if (p) dran.push({ ic: "➡️", text: `Als Nächstes: <b>${esc(p.wenn)}</b>`, knopf: [`+${p.n}`, () => neuerSatz(p.n, { plan: p.wenn })], ziel: ["heute", "zaehlen"] });
+  }
+  const letzter = D.tests[D.tests.length - 1];
+  if (a.tagNr >= 1 && (!letzter || tageZwischen(letzter.datum, heute) >= (D.einstellungen.testAbstand || 14))) dran.push({ ic: "📈", text: "<b>Max-Test fällig</b> – ein Satz, so viele wie sauber gehen", ziel: ["heute", "uebungen"] });
+  const v = VARIANTEN[new Date(zuMs(heute)).getUTCDay()];
+  if (v && !["Normal", "Locker"].includes(v[0])) dran.push({ ic: "🔀", text: `Variante heute: <b>${esc(v[0])}</b>`, ziel: ["heute", "uebungen"] });
+  const ohne = typeof ohneKalorien === "function" ? ohneKalorien().length : 0;
+  if (ohne && geraet.tabEssen !== false) dran.push({ ic: "🍽️", text: `<b>${ohne}</b> ${ohne === 1 ? "Eintrag" : "Einträge"} ohne Kalorien`, ziel: ["essen"] });
+  $("#start-dran").innerHTML = dran.slice(0, 4).map((x, i) => `<li><button class="zeile-knopf" data-dran="${i}"><span class="ic" aria-hidden="true">${x.ic}</span><span class="t">${x.text}</span>${x.knopf ? "" : '<span class="pf" aria-hidden="true">›</span>'}</button>${x.knopf ? `<button class="mini-knopf" data-dran-knopf="${i}">${x.knopf[0]}</button>` : ""}</li>`).join("");
+  $$("#start-dran [data-dran]").forEach(b => b.onclick = () => gehZu(...dran[+b.dataset.dran].ziel));
+  $$("#start-dran [data-dran-knopf]").forEach(b => b.onclick = () => dran[+b.dataset.dranKnopf].knopf[1]());
+
+  // Kacheln
+  const aus = geraet.kachelnAus || [], liste = KACHELN.filter(k => !aus.includes(k.id) && k.zeigen());
+  box.innerHTML = liste.map(k => {
+    let d; try { d = k.daten(); } catch (e) { console.error(e); d = { wert: "–", info: "" }; }
+    k._d = d;
+    return `<div class="kachel" role="button" tabindex="0" data-kachel="${k.id}"><div class="kopf"><span class="ic" aria-hidden="true">${k.ic}</span><span class="titel">${k.titel}</span>${d.knopf ? `<button class="mini-knopf" data-kachel-knopf="${k.id}">${d.knopf[0]}</button>` : ""}</div>
+      <div class="wert">${d.chip ? rangChip(d.chip, true) : esc(d.wert)}</div><div class="info">${esc(d.info || "")}</div>
+      ${d.anteil != null ? `<i class="mbalken"><b style="width:${Math.min(100, Math.max(0, d.anteil * 100)).toFixed(0)}%;background:var(--band)"></b></i>` : ""}</div>`;
+  }).join("");
+  box.querySelectorAll("[data-kachel]").forEach(el => {
+    const k = KACHELN.find(x => x.id === el.dataset.kachel);
+    el.onclick = e => { if (e.target.closest("[data-kachel-knopf]")) return; gehZu(...k.ziel); };
+    el.onkeydown = e => { if (e.key === "Enter") gehZu(...k.ziel); };
+  });
+  box.querySelectorAll("[data-kachel-knopf]").forEach(b => b.onclick = e => { e.stopPropagation(); KACHELN.find(x => x.id === b.dataset.kachelKnopf)._d.knopf[1](); });
+});
+$("#start-kamera").onclick = () => kameraAuf("liegestuetz");
+$("#start-zaehlen").onclick = () => gehZu("heute", "zaehlen");

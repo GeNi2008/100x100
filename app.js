@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.15-7";
+const APP_VERSION = "2026.12.16-1";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -92,11 +92,21 @@ function leereDaten() {
     einstellungen: {
       start: heuteIso(), ziel: 100, tage: 100, grund: "",
       plaene: [{ wenn: "Aufstehen", n: 20 }, { wenn: "Mittagspause", n: 20 }, { wenn: "Feierabend", n: 30 }, { wenn: "Vor dem Schlafen", n: 30 }],
-      kcalZiel: 0, eiweissZiel: 0, trinkZiel: 2000, schritteZiel: 0, rechner: {},
+      kcalZiel: 0, eiweissZiel: 0, khZiel: 0, fettZiel: 0, makroAuto: true, fettAnteil: 30, trinkZiel: 2000, schritteZiel: 0, rechner: {},
     },
     tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {}, workouts: [],
     meta: { erstellt: new Date().toISOString(), letzteSicherung: null },
   };
+}
+/* Tagesziele: kcal, Eiweiß, Kohlenhydrate, Fett. Automatisch: Fett als Anteil der kcal (DGE-Richtwert 30 %),
+   Kohlenhydrate = was übrig bleibt (so machen es MacroFactor und Cronometer mit „Ratios“). */
+function zieleJetzt(e = D.einstellungen) {
+  const kcal = e.kcalZiel || 0, eiweiss = e.eiweissZiel || 0;
+  if (e.makroAuto !== false && kcal) {
+    const fett = Math.round(kcal * (e.fettAnteil || 30) / 100 / 9);
+    return { kcal, eiweiss, fett, kh: Math.max(0, Math.round((kcal - eiweiss * 4 - fett * 9) / 4)) };
+  }
+  return { kcal, eiweiss, kh: e.khZiel || 0, fett: e.fettZiel || 0 };
 }
 function ergaenzen(d) {                               // ältere Stände auf den neuesten Aufbau bringen
   const leer = leereDaten();
@@ -110,7 +120,7 @@ let D = ergaenzen(laden("lz_daten", null) || leereDaten());
 const GERAET_STANDARD = { ansage: "10", vibration: true, strenge: "normal", tempo: "normal", toene: "normal", autoPause: 0, autoSpeichern: 6,
   kameraStart: "user", wach: true, akzent: "gelb", schrift: "normal", startseite: "start", kachelnAus: [], tabEssen: true, tabKoerper: true, rangZeigen: true,
   thema: "tafel", animationen: true, feiern: true, spiel: true, pausenTon: "piep", ansageLaut: "normal", schnellSatz: "5-10-20", pausenSatz: "normal",
-  striche: true, vergleichZeigen: true, hinweisZeigen: true, wochenstreifen: true, wasser: "250-500" };
+  striche: true, vergleichZeigen: true, hinweisZeigen: true, wochenstreifen: true, wasser: "250-500", rezeptIdee: true };
 let geraet = Object.assign({}, GERAET_STANDARD, laden("lz_geraet", {}));
 if (!geraet.mitStart) { if (geraet.startseite === "heute") geraet.startseite = "start"; geraet.mitStart = true; merken("lz_geraet", geraet); }   // neue Startseite einmalig als Start setzen
 /* Darstellung anwenden: Farbe, Schriftgröße, ausgeblendete Bereiche */
@@ -699,9 +709,11 @@ $("#btn-einst").onclick = () => {
   einstMenue();
   $("#e-satzanteil").value = String(e.satzAnteil || 50); $("#e-testabstand").value = String(e.testAbstand || 14);
   $("#e-kcal").value = e.kcalZiel || ""; $("#e-eiweiss").value = e.eiweissZiel || ""; $("#e-trinken").value = e.trinkZiel || ""; $("#e-schritte").value = e.schritteZiel || "";
+  $("#e-kh").value = e.khZiel || ""; $("#e-fett").value = e.fettZiel || ""; $("#e-makroauto").checked = e.makroAuto !== false; $("#e-fettanteil").value = String(e.fettAnteil || 30);
+  makroFormular();
   const letztesGewicht = Object.entries(D.koerper).filter(([, k]) => k.gewicht).sort().pop();
   $("#r-gewicht").value = letztesGewicht ? letztesGewicht[1].gewicht : (r.gewicht || ""); $("#r-groesse").value = r.groesse || ""; $("#r-alter").value = r.alter || "";
-  $("#r-geschlecht").value = r.geschlecht || "m"; $("#r-aktiv").value = r.aktiv || "1.725"; $("#r-ziel").value = r.ziel || "0"; $("#r-ergebnis").textContent = "";
+  $("#r-geschlecht").value = r.geschlecht || "m"; $("#r-aktiv").value = r.aktiv || "1.725"; $("#r-ziel").value = r.ziel || "0"; $("#r-eiweiss").value = r.eiweiss || "1.6"; $("#r-ergebnis").textContent = "";
   $("#e-ki-status").textContent = laden("lz_gemini_key", "") ? "Gemini-Schlüssel ist eingetragen." : "Noch kein Schlüssel – Foto und Beschreiben brauchen einen.";
   $("#e-sicherung").textContent = D.meta.letzteSicherung ? `Letzte Sicherung: ${datumLang(D.meta.letzteSicherung.slice(0, 10))}` : "Noch keine Sicherung gemacht.";
   oeffne("#d-einst");
@@ -710,17 +722,40 @@ $("#r-rechnen").onclick = () => {
   const g = zahl($("#r-gewicht").value, 0, 300), h = zahl($("#r-groesse").value, 0, 250), al = zahl($("#r-alter").value, 0, 120);
   if (!g || !h || !al) return toast("Gewicht, Größe und Alter eintragen");
   const grund = 10 * g + 6.25 * h - 5 * al + ($("#r-geschlecht").value === "m" ? 5 : -161);
-  const kcal = Math.round((grund * +$("#r-aktiv").value + +$("#r-ziel").value) / 10) * 10, eiweiss = Math.round(g * 1.6);
-  $("#e-kcal").value = kcal; $("#e-eiweiss").value = eiweiss;
-  $("#r-ergebnis").innerHTML = `${tausender(kcal)} kcal <small>und ${eiweiss} g Eiweiß am Tag (1,6 g pro kg)</small>`;
+  const proKg = +$("#r-eiweiss").value || 1.6;
+  const kcal = Math.round((grund * +$("#r-aktiv").value + +$("#r-ziel").value) / 10) * 10, eiweiss = Math.round(g * proKg);
+  $("#e-kcal").value = kcal; $("#e-eiweiss").value = eiweiss; $("#e-makroauto").checked = true; makroFormular();
+  const z = zieleAusFormular();
+  $("#r-ergebnis").innerHTML = `${tausender(kcal)} kcal <small>${eiweiss} g Eiweiß (${zahlDe(proKg)} g pro kg) · ${z.kh} g Kohlenhydrate · ${z.fett} g Fett</small>`;
 };
+// Ziele aus dem Formular (für die Vorschau beim Tippen)
+function zieleAusFormular() {
+  const n = id => Math.max(0, parseInt($(id).value, 10) || 0);
+  return zieleJetzt({ kcalZiel: n("#e-kcal"), eiweissZiel: n("#e-eiweiss"), khZiel: n("#e-kh"), fettZiel: n("#e-fett"), makroAuto: $("#e-makroauto").checked, fettAnteil: +$("#e-fettanteil").value });
+}
+function makroFormular() {
+  const auto = $("#e-makroauto").checked, z = zieleAusFormular();
+  $("#zeile-fettanteil").hidden = !auto;
+  for (const id of ["#e-kh", "#e-fett"]) { $(id).disabled = auto; $(id).closest("label").classList.toggle("aus", auto); }
+  if (auto) { $("#e-kh").value = z.kcal ? z.kh : ""; $("#e-fett").value = z.kcal ? z.fett : ""; }
+  const box = $("#e-makrobild"), summe = z.eiweiss * 4 + z.kh * 4 + z.fett * 9;
+  if (!summe) { box.innerHTML = ""; return; }
+  const teile = [["Eiweiß", z.eiweiss * 4, "#e8604a"], ["Kohlenhydrate", z.kh * 4, "#86b9dc"], ["Fett", z.fett * 9, "#9fd39a"]];
+  const abw = z.kcal ? summe - z.kcal : 0;
+  box.innerHTML = `<div class="stapel">${teile.map(([, k, c]) => `<b style="flex:${k};background:${c}"></b>`).join("")}</div>
+    <div class="legende">${teile.map(([n, k, c]) => `<span><i style="background:${c}"></i>${n} ${Math.round(k / summe * 100)} %</span>`).join("")}</div>
+    ${Math.abs(abw) > Math.max(80, z.kcal * .05) ? `<p class="warn">Eiweiß, Kohlenhydrate und Fett ergeben ${tausender(summe)} kcal – ${abw > 0 ? "mehr" : "weniger"} als dein kcal-Ziel (${tausender(z.kcal)}).</p>` : ""}
+    ${z.eiweiss && !z.kcal ? "" : !z.eiweiss && z.kcal ? `<p class="warn">Tipp: ein Eiweißziel setzen (1,6–2,0 g pro kg Körpergewicht beim Muskelaufbau).</p>` : ""}`;
+}
+for (const id of ["#e-kcal", "#e-eiweiss", "#e-kh", "#e-fett"]) $(id).addEventListener("input", makroFormular);
+for (const id of ["#e-makroauto", "#e-fettanteil"]) $(id).addEventListener("change", makroFormular);
 $("#e-abbruch").onclick = () => $("#d-einst").close();
 // Einstellungen als Menü: erst die Bereiche mit Kurzfassung, antippen öffnet den Bereich
 const EINST_AUSWAHL = [["ansage", "ansage"], ["strenge", "strenge"], ["tempo", "tempo"], ["toene", "toene"], ["autopause", "autoPause"], ["autospeichern", "autoSpeichern"],
   ["kamerastart", "kameraStart"], ["akzent", "akzent"], ["schrift", "schrift"], ["startseite", "startseite"], ["thema", "thema"], ["pausenton", "pausenTon"],
   ["ansagelaut", "ansageLaut"], ["schnellsatz", "schnellSatz"], ["pausensatz", "pausenSatz"], ["wasser", "wasser"]];
 const EINST_HAKEN = [["vibration", "vibration"], ["wach", "wach"], ["tab-essen", "tabEssen"], ["tab-koerper", "tabKoerper"], ["rang", "rangZeigen"], ["animationen", "animationen"],
-  ["feiern", "feiern"], ["spiel", "spiel"], ["striche", "striche"], ["vergleichzeigen", "vergleichZeigen"], ["hinweiszeigen", "hinweisZeigen"], ["wochenstreifen", "wochenstreifen"]];
+  ["feiern", "feiern"], ["spiel", "spiel"], ["striche", "striche"], ["vergleichzeigen", "vergleichZeigen"], ["hinweiszeigen", "hinweisZeigen"], ["wochenstreifen", "wochenstreifen"], ["rezeptidee", "rezeptIdee"]];
 const auswahlText = id => { const o = $("#e-" + id); return o?.selectedOptions?.[0]?.textContent.replace(" (Standard)", "") || ""; };
 const EINST_SEITEN = [
   ["challenge", "🎯", "Challenge", () => `${$("#e-ziel").value} pro Tag · ${$("#e-tage").value} Tage · ${$$(".planzeile").length} Pläne`],
@@ -728,10 +763,10 @@ const EINST_SEITEN = [
   ["kamera", "📷", "Kamera und Zählen", () => `Strenge ${auswahlText("strenge")} · speichern nach ${auswahlText("autospeichern")}`],
   ["toene", "🔊", "Töne und Ansagen", () => `Ansage ${auswahlText("ansage")} · Töne ${auswahlText("toene")} · ${auswahlText("pausenton")}`],
   ["darstellung", "🎨", "Darstellung", () => `${auswahlText("thema")} · ${auswahlText("akzent")} · Schrift ${auswahlText("schrift")}`],
-  ["startseite", "🧩", "Seiten anpassen", () => { const weg = EINST_HAKEN.filter(([id]) => ["tab-essen", "tab-koerper", "rang", "striche", "vergleichzeigen", "hinweiszeigen", "wochenstreifen"].includes(id) && !$("#e-" + id).checked).length;
+  ["startseite", "🧩", "Seiten anpassen", () => { const weg = EINST_HAKEN.filter(([id]) => ["tab-essen", "tab-koerper", "rang", "striche", "vergleichzeigen", "hinweiszeigen", "wochenstreifen", "rezeptidee"].includes(id) && !$("#e-" + id).checked).length;
     const kw = $$("#e-kacheln [data-kachel]").filter(x => !x.checked).length + weg;
     return `Beim Öffnen: ${auswahlText("startseite")}${kw ? ` · ${kw} ausgeblendet` : " · alles sichtbar"}`; }],
-  ["essen", "🍽️", "Essen und Trinken", () => `${$("#e-kcal").value ? `${tausender(+$("#e-kcal").value)} kcal` : "kein kcal-Ziel"} · Trinken ${$("#e-trinken").value ? zahlDe(+$("#e-trinken").value / 1000) + " L" : "–"} · Wasser ${auswahlText("wasser")}`],
+  ["essen", "🍽️", "Essen und Trinken", () => `${$("#e-kcal").value ? `${tausender(+$("#e-kcal").value)} kcal${$("#e-eiweiss").value ? `, ${$("#e-eiweiss").value} g Eiweiß` : ""}` : "kein kcal-Ziel"} · Trinken ${$("#e-trinken").value ? zahlDe(+$("#e-trinken").value / 1000) + " L" : "–"} · Wasser ${auswahlText("wasser")}`],
   ["ki", "🤖", "KI für Fotos", () => laden("lz_gemini_key", "") ? "Gemini-Schlüssel eingetragen" : "noch kein Schlüssel"],
   ["daten", "💾", "Daten und Sicherung", () => D.meta.letzteSicherung ? `letzte Sicherung ${datumLang(D.meta.letzteSicherung.slice(0, 10))}` : "noch keine Sicherung"],
   ["info", "ℹ️", "Über die App", () => `Version ${APP_VERSION}`],
@@ -761,7 +796,9 @@ $("#e-speichern").onclick = () => {
     grund: $("#e-grund").value.trim().slice(0, 200), plaene,
     satzAnteil: ganz("#e-satzanteil", 30, 70, 50), testAbstand: ganz("#e-testabstand", 7, 28, 14),
     kcalZiel: ganz("#e-kcal", 0, 10000, 0), eiweissZiel: ganz("#e-eiweiss", 0, 500, 0), trinkZiel: ganz("#e-trinken", 0, 8000, 0), schritteZiel: ganz("#e-schritte", 0, 100000, 0),
-    rechner: { gewicht: $("#r-gewicht").value, groesse: $("#r-groesse").value, alter: $("#r-alter").value, geschlecht: $("#r-geschlecht").value, aktiv: $("#r-aktiv").value, ziel: $("#r-ziel").value },
+    makroAuto: $("#e-makroauto").checked, fettAnteil: +$("#e-fettanteil").value || 30,
+    khZiel: $("#e-makroauto").checked ? e.khZiel : ganz("#e-kh", 0, 1500, 0), fettZiel: $("#e-makroauto").checked ? e.fettZiel : ganz("#e-fett", 0, 500, 0),
+    rechner: { gewicht: $("#r-gewicht").value, groesse: $("#r-groesse").value, alter: $("#r-alter").value, geschlecht: $("#r-geschlecht").value, aktiv: $("#r-aktiv").value, ziel: $("#r-ziel").value, eiweiss: $("#r-eiweiss").value },
   } });
   for (const [id, k] of EINST_AUSWAHL) geraet[k] = typeof GERAET_STANDARD[k] === "number" ? +$("#e-" + id).value : $("#e-" + id).value;
   for (const [id, k] of EINST_HAKEN) geraet[k] = $("#e-" + id).checked;
@@ -834,6 +871,9 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["🎯", "Ziel für Eiweiß, Kohlenhydrate und Fett", "Unter ⚙ → Essen und Trinken stellst du kcal und Eiweiß ein, Kohlenhydrate und Fett rechnet die App aus (Fett 30 % nach DGE) – oder du trägst alles selbst ein. Auf der Essen-Seite siehst du, wie viel noch fehlt.", "2026.12.16-1"],
+  ["👨‍🍳", "Rezepte, die zu deinem Rest passen", "Essen → Rezepte: 37 einfache Gerichte, sortiert danach, was heute noch fehlt – mit passender Portion, Einkaufsliste und „Gegessen – eintragen“. Mit Gemini-Schlüssel erfindet die KI auch Gerichte aus dem, was du da hast.", "2026.12.16-1"],
+  ["🔤", "Schrift im KI-Feld lesbar", "Beim Beschreiben mit KI war die Schrift dunkel auf dunklem Grund. Jetzt ist sie hell (bzw. dunkel im hellen Thema).", "2026.12.16-1"],
   ["🏠", "Neue Startseite", "Beim Öffnen siehst du jetzt eine Übersicht: heutiger Stand, Kamera-Knopf, Wochenstreifen, was als Nächstes dran ist und Kacheln zu allen Bereichen. Kacheln lassen sich unter ⚙ → Seiten anpassen abwählen.", "2026.12.15-7"],
   ["🧭", "Weniger Unter-Reiter", "Unter-Reiter gibt es nur noch, wo die Seite sonst sehr lang wäre (Training und Verlauf). Essen und Körper sind wieder eine Seite, die Tipps erreichst du über die Startseite.", "2026.12.15-7"],
   ["🧭", "Übersichtlicher", "Jede Seite hat oben Unter-Reiter – keine endlos langen Seiten mehr. Tipps klappen auf, die Einstellungen sind nach Themen sortiert.", "2026.12.15-6"],
@@ -857,7 +897,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.15-7" → [2026, 12, 15, 7]
+// Versionen vergleichen: "2026.12.16-1" → [2026, 12, 16, 1]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);

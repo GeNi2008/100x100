@@ -22,9 +22,10 @@ RENDER.push(function zeichneEssen() {
   $("#kcal-rest").textContent = e.kcalZiel ? (w.kcal <= e.kcalZiel ? `von ${tausender(e.kcalZiel)} kcal, noch ${tausender(e.kcalZiel - w.kcal)}` : `von ${tausender(e.kcalZiel)} kcal, ${tausender(w.kcal - e.kcalZiel)} drüber`) : "kcal heute";
   $("#kcal-balken i").style.width = `${e.kcalZiel ? Math.min(100, w.kcal / e.kcalZiel * 100) : 0}%`;
   $("#kcal-balken").hidden = !e.kcalZiel;
-  const kc = Math.max(w.kcal, 1);
-  $("#makros").innerHTML = [["Eiweiß", w.eiweiss, e.eiweissZiel, 4, "#e8604a"], ["Kohlenhydr.", w.kh, 0, 4, "#86b9dc"], ["Fett", w.fett, 0, 9, "#9fd39a"]]
-    .map(([n, v, z, f, c]) => `<div><dt>${n}</dt><dd>${tausender(v)}<small> g${z ? ` / ${z}` : ""}</small></dd><i class="mbalken"><b style="width:${Math.min(100, z ? v / z * 100 : v * f / kc * 100).toFixed(0)}%;background:${c}"></b></i></div>`).join("");
+  const kc = Math.max(w.kcal, 1), zl = zieleJetzt();
+  $("#makros").innerHTML = [["Eiweiß", w.eiweiss, zl.eiweiss, 4, "#e8604a"], ["Kohlenhydr.", w.kh, zl.kh, 4, "#86b9dc"], ["Fett", w.fett, zl.fett, 9, "#9fd39a"]]
+    .map(([n, v, z, f, c]) => `<div><dt>${n}</dt><dd>${tausender(v)}<small> g${z ? ` / ${z}` : ""}</small></dd><i class="mbalken"><b style="width:${Math.min(100, z ? v / z * 100 : v * f / kc * 100).toFixed(0)}%;background:${c}"></b></i>${z ? `<small class="noch${v > z * 1.1 ? " drueber" : ""}">${v <= z ? `noch ${tausender(z - v)} g` : `${tausender(v - z)} g drüber`}</small>` : ""}</div>`).join("");
+  $("#ziele-link").textContent = zl.kcal ? "Ziele ändern" : "Kalorien- und Nährwertziel setzen";
   zeichneVerbrauch();
   $("#trink-zahl").textContent = `${zahlDe(w.trinken / 1000, 2)} L`;
   $("#trink-rest").textContent = e.trinkZiel ? `von ${zahlDe(e.trinkZiel / 1000, 1)} L getrunken` : "getrunken";
@@ -689,3 +690,5 @@ RENDER.push(function zeichneOhneKalorien() {
     toast(`${n} Einträge ergänzt`);
   };
 });
+
+$("#ziele-link").onclick = () => { $("#btn-einst").click(); einstSeite("essen"); };

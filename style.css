@@ -16,7 +16,7 @@
 html, body { margin:0; background:var(--tafel); color:var(--kreide); font-family:var(--text);
   font-size:16px; line-height:1.45; -webkit-tap-highlight-color:transparent; }
 body { min-height:100dvh; padding-bottom:calc(72px + env(safe-area-inset-bottom)); }
-button, input, select { font:inherit; color:inherit; }
+button, input, select, textarea { font:inherit; color:inherit; }
 button { cursor:pointer; }
 :focus-visible { outline:3px solid var(--band); outline-offset:2px; }
 .leise { color:var(--kreide-2); }
@@ -155,7 +155,8 @@ dialog::backdrop { background:rgba(10,16,15,.72); }
 .zeile input[type=date], .zeile input[type=number], .zeile input[type=time], .zeile select, .feld {
   background:var(--tafel); border:1.5px solid var(--linie); border-radius:8px; padding:8px 10px; min-width:0; }
 .zeile input[type=number] { width:84px; }
-.feld { width:100%; margin-top:6px; }
+.feld { width:100%; margin-top:6px; color:var(--kreide); caret-color:var(--band); }
+.feld::placeholder, .feldgitter input::placeholder { color:var(--kreide-3); opacity:1; }
 input[type=checkbox] { width:22px; height:22px; accent-color:var(--band); }
 .knoepfe { display:flex; gap:10px; margin-top:18px; }
 .knopf { flex:1; border:1.5px solid var(--linie); background:none; border-radius:var(--r); padding:13px; font-weight:600; }
@@ -662,3 +663,68 @@ nav button[aria-selected="true"] svg { stroke:var(--band); }
 .unterreiter button:last-child { border-radius:0 20px 20px 0; border-right-width:1.5px; }
 .unterreiter button .ic { font-size:14px; }
 @media (max-width:360px) { .unterreiter button .ic { display:none; } }
+
+/* ---------- Nährwertziele */
+.zielknopf { display:block; margin:8px 0 0 auto; font-size:14px; }
+.makros small.noch { display:block; font-size:12px; color:var(--kreide-3); margin-top:3px; }
+.makros small.noch.drueber { color:#e8604a; }
+.feldgitter label.aus input { opacity:.55; }
+.makroaufteilung { margin-top:10px; }
+.makroaufteilung .stapel { display:flex; height:12px; border-radius:6px; overflow:hidden; gap:2px; }
+.makroaufteilung .stapel b { display:block; min-width:4px; }
+.makroaufteilung .legende { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:6px; font-size:13px; color:var(--kreide-2); }
+.makroaufteilung .legende i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.makroaufteilung .warn { margin:8px 0 0; font-size:13px; color:#e8a04a; }
+
+/* ---------- Rezepte */
+.restkarte { background:var(--tafel-2); border-radius:var(--r); padding:14px; }
+.restzeile { display:grid; grid-template-columns:86px minmax(0, 1fr) auto; align-items:center; gap:10px; font-size:14px; padding:3px 0; }
+.restzeile .n { color:var(--kreide-2); }
+.restzeile .spur { display:flex; height:9px; border-radius:5px; background:var(--tafel-3); overflow:hidden; }
+.restzeile .spur b { display:block; height:100%; }
+.restzeile .spur b.dazu { opacity:.45; background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 3px, transparent 3px 6px) !important; }
+.restzeile .w { font-family:var(--display); font-weight:700; font-size:15px; white-space:nowrap; min-width:72px; text-align:right; }
+.restzeile .w.drueber { color:#e8604a; }
+.rz-wahl { margin-top:12px; }
+.segment { display:flex; }
+.segment button { flex:1 1 0; min-width:0; border:1.5px solid var(--linie); border-right-width:0; background:var(--tafel-2); color:var(--kreide-2); padding:8px 4px; font-size:14px; font-weight:600; }
+.segment button:first-child { border-radius:18px 0 0 18px; } .segment button:last-child { border-radius:0 18px 18px 0; border-right-width:1.5px; }
+.segment button[aria-pressed="true"] { background:var(--band); color:var(--band-text); border-color:var(--band); }
+.filterchips { margin-top:8px; }
+.filterchips button[aria-pressed="true"] { background:var(--band); color:var(--band-text); border-color:var(--band); }
+.rezeptkarte { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:none; border:0; border-bottom:1px dashed var(--linie); padding:10px 0; color:var(--kreide); }
+.rezeptkarte .ic { font-size:24px; width:42px; height:42px; flex:none; display:grid; place-items:center; border-radius:12px; background:var(--tafel-3); }
+.rezeptkarte .t { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.rezeptkarte .t b { font-weight:600; font-size:15.5px; line-height:1.25; }
+.rezeptkarte .t small { color:var(--kreide-3); font-size:12.5px; }
+.rezeptkarte .werte { font-size:13px; color:var(--kreide-2); }
+.rezeptkarte .werte i { font-style:normal; margin-left:6px; }
+.rezeptkarte .pf { color:var(--kreide-3); font-size:22px; }
+.rezeptkarte.gross { background:var(--tafel-2); border:1.5px solid var(--linie); border-radius:var(--r); padding:12px; margin-bottom:8px; }
+.rezeptkarte.gross .ic { width:52px; height:52px; font-size:30px; }
+#rz-idee .rezeptkarte { margin:8px 0 0; }
+.kachel .wert.klein { font-family:var(--text); font-weight:700; font-size:15px; line-height:1.25; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+/* Rezept-Fenster */
+.rz-kopf { display:flex; gap:12px; align-items:center; }
+.rz-ic { font-size:34px; width:56px; height:56px; flex:none; display:grid; place-items:center; border-radius:14px; background:var(--tafel-3); }
+.rz-kopf h2 { font-size:23px; line-height:1.15; margin:0; }
+.rz-kopf p { margin:3px 0 0; font-size:13.5px; }
+.rz-werte { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; margin-top:14px; }
+.rz-werte div { background:var(--tafel); border-radius:10px; padding:8px 6px; text-align:center; }
+.rz-werte b { display:block; font-family:var(--display); font-size:21px; line-height:1.1; }
+.rz-werte b small { font-size:13px; font-family:var(--text); font-weight:400; }
+.rz-werte span { font-size:12px; color:var(--kreide-2); }
+.rz-tag { margin-top:8px; } .rz-tag .block-titel { margin:6px 0 4px; }
+.stepper { display:flex; align-items:center; gap:8px; }
+.stepper button { width:36px; height:36px; border-radius:50%; border:1.5px solid var(--linie); background:var(--tafel); color:var(--kreide); font-size:20px; line-height:1; }
+.stepper b { min-width:96px; text-align:center; font-weight:600; }
+.stepper.klein button { width:30px; height:30px; font-size:17px; } .stepper.klein b { min-width:24px; }
+.rz-zutaten { list-style:none; padding:0; margin:8px 0 0; columns:2; column-gap:14px; }
+.rz-zutaten li { break-inside:avoid; padding:5px 0; border-bottom:1px dashed var(--linie); font-size:14.5px; }
+.rz-zutaten small { color:var(--kreide-3); font-size:12px; }
+.rz-schritte { padding-left:22px; margin:6px 0 0; }
+.rz-schritte li { padding:4px 0; line-height:1.45; }
+@media (max-width:360px) { .rz-zutaten { columns:1; } }
+.filterchips { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+.filterchips::-webkit-scrollbar { display:none; }
+.filterchips button { flex:none; padding:6px 10px; font-size:13.5px; }

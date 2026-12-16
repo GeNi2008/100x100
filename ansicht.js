@@ -3,9 +3,10 @@
    Häufigste Kritik in Bewertungen großer Fitness-Apps (MyFitnessPal, Fitbit): überladene Seiten, das Wichtige rutscht nach unten. */
 
 // Unter-Reiter nur dort, wo es wenige lange Abschnitte gibt (Nielsen Norman Group: Tabs für wenige lange Abschnitte,
-// viele kurze besser auf eine Seite oder zum Aufklappen). Essen und Körper sind kurz genug für eine Seite.
+// viele kurze besser auf eine Seite oder zum Aufklappen). Körper ist kurz genug für eine Seite; Essen hat seit den Rezepten zwei lange Teile.
 const UNTERREITER = {
   "p-heute": [["zaehlen", "Liegestütze", "✋"], ["uebungen", "Weitere Übungen", "🏋️"]],
+  "p-essen": [["heute", "Heute", "🍽️"], ["rezepte", "Rezepte", "👨‍🍳"]],
   "p-tage": [["ueberblick", "Überblick", "📊"], ["rang", "Rang", "🏅"], ["zahlen", "Zahlen", "📈"], ["erfolge", "Erfolge", "🏆"]],
 };
 const unterGemerkt = laden("lz_unter", {});
@@ -83,11 +84,16 @@ RENDER.push(function zeichneKcalRing() {
 
 /* ---------- Startseite: heutiger Stand, ein klarer Start-Knopf und Kacheln zu allen Bereichen
    (Muster aus Samsung Health, Apple Fitness und Fitbit: Kacheln antippen führt zum Bereich; Kacheln abwählbar) */
-function gehZu(t, u) { tab(t); if (u) unterZeigen(t === "tage" ? "p-tage" : "p-" + t, u); window.scrollTo(0, 0); }
+function gehZu(t, u) { tab(t); if (u) unterZeigen(t === "tage" ? "p-tage" : "p-" + t, u); else if (t === "essen") unterZeigen("p-essen", "heute"); window.scrollTo(0, 0); }
 const KACHELN = [
   { id: "essen", ic: "🍽️", titel: "Essen", zeigen: () => geraet.tabEssen !== false, ziel: ["essen"], daten: () => {
-      const w = tagesWerte(heuteIso()), z = D.einstellungen.kcalZiel;
-      return { wert: `${tausender(w.kcal)} kcal`, info: z ? (w.kcal <= z ? `noch ${tausender(z - w.kcal)}` : `${tausender(w.kcal - z)} drüber`) : "kein Ziel gesetzt", anteil: z ? w.kcal / z : null }; } },
+      const w = tagesWerte(heuteIso()), zl = zieleJetzt(), z = zl.kcal;
+      const eiw = zl.eiweiss ? ` · ${zl.eiweiss > w.eiweiss ? `${Math.round(zl.eiweiss - w.eiweiss)} g Eiweiß` : "Eiweiß ✓"}` : "";
+      return { wert: `${tausender(w.kcal)} kcal`, info: z ? (w.kcal <= z ? `noch ${tausender(z - w.kcal)}${eiw}` : `${tausender(w.kcal - z)} drüber`) : "kein Ziel gesetzt", anteil: z ? w.kcal / z : null }; } },
+  { id: "rezept", ic: "👨‍🍳", titel: "Rezeptidee", zeigen: () => geraet.tabEssen !== false && typeof rangliste === "function", ziel: ["essen", "rezepte"], daten: () => {
+      const x = rangliste(mahlzeitJetzt(), rzFilter)[0]; if (!x) return { wert: "–", info: "Rezepte ansehen" };
+      const w = rezeptWerte(x.r);
+      return { wert: x.r.n, klein: true, info: `${x.r.ic} ${tausender(w.kcal * x.f)} kcal · ${Math.round(w.eiweiss * x.f)} g Eiweiß` }; } },
   { id: "trinken", ic: "💧", titel: "Trinken", zeigen: () => geraet.tabEssen !== false, ziel: ["essen"], daten: () => {
       const w = tagesWerte(heuteIso()), z = D.einstellungen.trinkZiel, ml = String(geraet.wasser || "250-500").split("-")[0];
       return { wert: `${zahlDe(w.trinken / 1000, 1)} L`, info: z ? `von ${zahlDe(z / 1000, 1)} L` : "getrunken", anteil: z ? w.trinken / z : null, knopf: [`+${ml}`, () => $("[data-wasser]")?.click()] }; } },
@@ -135,6 +141,8 @@ RENDER.push(function zeichneStart() {
   if (v && !["Normal", "Locker"].includes(v[0])) dran.push({ ic: "🔀", text: `Variante heute: <b>${esc(v[0])}</b>`, ziel: ["heute", "uebungen"] });
   const ohne = typeof ohneKalorien === "function" ? ohneKalorien().length : 0;
   if (ohne && geraet.tabEssen !== false) dran.push({ ic: "🍽️", text: `<b>${ohne}</b> ${ohne === 1 ? "Eintrag" : "Einträge"} ohne Kalorien`, ziel: ["essen"] });
+  const zl = zieleJetzt(), wh = tagesWerte(heute), stunde = new Date().getHours();
+  if (zl.eiweiss && geraet.tabEssen !== false && stunde >= 15 && wh.eiweiss < zl.eiweiss * .6) dran.push({ ic: "🍗", text: `Noch <b>${Math.round(zl.eiweiss - wh.eiweiss)} g Eiweiß</b> offen – Rezept dazu`, ziel: ["essen", "rezepte"] });
   $("#start-dran").innerHTML = dran.slice(0, 4).map((x, i) => `<li><button class="zeile-knopf" data-dran="${i}"><span class="ic" aria-hidden="true">${x.ic}</span><span class="t">${x.text}</span>${x.knopf ? "" : '<span class="pf" aria-hidden="true">›</span>'}</button>${x.knopf ? `<button class="mini-knopf" data-dran-knopf="${i}">${x.knopf[0]}</button>` : ""}</li>`).join("");
   $$("#start-dran [data-dran]").forEach(b => b.onclick = () => gehZu(...dran[+b.dataset.dran].ziel));
   $$("#start-dran [data-dran-knopf]").forEach(b => b.onclick = () => dran[+b.dataset.dranKnopf].knopf[1]());
@@ -145,7 +153,7 @@ RENDER.push(function zeichneStart() {
     let d; try { d = k.daten(); } catch (e) { console.error(e); d = { wert: "–", info: "" }; }
     k._d = d;
     return `<div class="kachel" role="button" tabindex="0" data-kachel="${k.id}"><div class="kopf"><span class="ic" aria-hidden="true">${k.ic}</span><span class="titel">${k.titel}</span>${d.knopf ? `<button class="mini-knopf" data-kachel-knopf="${k.id}">${d.knopf[0]}</button>` : ""}</div>
-      <div class="wert">${d.chip ? rangChip(d.chip, true) : esc(d.wert)}</div><div class="info">${esc(d.info || "")}</div>
+      <div class="wert${d.klein ? " klein" : ""}">${d.chip ? rangChip(d.chip, true) : esc(d.wert)}</div><div class="info">${esc(d.info || "")}</div>
       ${d.anteil != null ? `<i class="mbalken"><b style="width:${Math.min(100, Math.max(0, d.anteil * 100)).toFixed(0)}%;background:var(--band)"></b></i>` : ""}</div>`;
   }).join("");
   box.querySelectorAll("[data-kachel]").forEach(el => {

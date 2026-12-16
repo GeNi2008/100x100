@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.15-7">
+<link rel="stylesheet" href="style.css?v=2026.12.16-1">
 </head>
 <body data-tab="start">
 
@@ -101,15 +101,15 @@
 
   <!-- ================= ESSEN ================= -->
   <section class="panel" id="p-essen" aria-label="Essen und Trinken">
-    <h2>Essen und Trinken</h2>
-    <div class="kcalkarte">
+    <div data-u="heute" class="kcalkarte">
       <div class="kcalring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="spur" cx="60" cy="60" r="50"/><circle class="wert" id="kcal-ring" cx="60" cy="60" r="50" pathLength="100" style="stroke-dasharray:0 100"/></svg><span id="kcal-ring-text"></span></div>
       <div class="kcalteil"><div class="kcalzeile"><span id="kcal-zahl">0</span><span id="kcal-rest">kcal heute</span></div>
         <div class="balken" id="kcal-balken" hidden><i style="width:0"></i></div>
         <dl class="makros" id="makros"></dl></div>
     </div>
+    <button data-u="heute" class="textknopf zielknopf" id="ziele-link">Ziele ändern</button>
 
-    <div class="block">
+    <div data-u="heute" class="block">
       <div class="zeile2"><span class="gross" id="trink-zahl">0 L</span><span class="leise" id="trink-rest">getrunken</span><span class="tropfen" aria-hidden="true">💧</span></div>
       <div class="balken" id="trink-balken"><i style="width:0"></i></div>
       <div class="wasser">
@@ -119,7 +119,7 @@
       </div>
     </div>
 
-    <div class="block">
+    <div data-u="heute" class="block">
       <p class="block-titel">Essen eintragen</p>
       <div class="aktionen kompakt">
         <button class="haupt" id="btn-scan"><span class="ic" aria-hidden="true">▦</span>Barcode<small>Packung scannen</small></button>
@@ -130,28 +130,55 @@
       </div>
     </div>
 
-    <div class="block" id="block-gerichte">
+    <div data-u="heute" class="block" id="block-rezeptidee" hidden>
+      <div class="kopfzeile"><p class="block-titel" style="margin:0">Was koche ich?</p><button class="textknopf" id="rz-mehr">Alle Rezepte ›</button></div>
+      <div id="rz-idee"></div>
+    </div>
+
+    <div data-u="heute" class="block" id="block-gerichte">
       <p class="block-titel">Meine Gerichte</p>
       <div class="chips" id="gerichte"></div>
     </div>
 
-    <div class="block" id="block-zuletzt">
+    <div data-u="heute" class="block" id="block-zuletzt">
       <p class="block-titel">Schnell nochmal</p>
       <div class="chips" id="zuletzt"></div>
     </div>
 
-    <div class="block ohnekcal" id="block-ohne-kcal" hidden>
+    <div data-u="heute" class="block ohnekcal" id="block-ohne-kcal" hidden>
       <div class="kopfzeile"><p class="block-titel" id="ohne-kcal-titel" style="margin:0">Ohne Kalorien</p><button class="textknopf" id="ohne-kcal-alle">Alle übernehmen</button></div>
       <p class="leise klein" style="margin:4px 0 0">Antippen zum Ändern, Zahl antippen übernimmt den Vorschlag.</p>
       <ul class="saetze" id="ohne-kcal"></ul>
     </div>
 
-    <div id="mahlzeiten"></div>
+    <div data-u="heute" id="mahlzeiten"></div>
 
-    <div class="hinweisbox" id="verbrauch" hidden></div>
-    <div class="block">
+    <div data-u="heute" class="hinweisbox" id="verbrauch" hidden></div>
+    <div data-u="heute" class="block">
       <h3>Letzte 7 Tage</h3>
       <svg id="woche" viewBox="0 0 520 140" aria-label="Kalorien der letzten 7 Tage"></svg>
+    </div>
+
+    <!-- Rezepte -->
+    <div data-u="rezepte" class="block restkarte" id="rest-karte"></div>
+    <div data-u="rezepte" class="rz-wahl">
+      <div class="segment" id="rz-mahlzeit" role="group" aria-label="Mahlzeit"></div>
+      <div class="chips filterchips" id="rz-filter" role="group" aria-label="Filter"></div>
+    </div>
+    <div data-u="rezepte" class="block">
+      <div class="kopfzeile"><h3 style="margin:0">Passt jetzt am besten</h3><button class="textknopf" id="rz-andere">🔀 Andere</button></div>
+      <p class="leise klein" id="rz-ziel-text" style="margin:4px 0 8px"></p>
+      <div class="rezeptkarten" id="rz-top"></div>
+    </div>
+    <details data-u="rezepte" class="block mehr" id="rz-alle">
+      <summary>Alle <span id="rz-anzahl"></span> passenden Rezepte, nach Passung sortiert</summary>
+      <div class="rezeptliste" id="rz-liste"></div>
+    </details>
+    <div data-u="rezepte" class="block">
+      <h3>Eigene Idee von der KI</h3>
+      <p class="leise klein" style="margin:0">Schreib, was du da hast. Die KI erfindet ein Gericht, das zu deinem Rest passt.</p>
+      <textarea class="feld" id="rz-vorrat" maxlength="200" placeholder="z. B. Hähnchen, Reis, Paprika (optional)"></textarea>
+      <button class="knopf haupt" id="rz-ki" style="width:100%;margin-top:10px">Rezept erfinden lassen</button>
     </div>
   </section>
 
@@ -450,6 +477,22 @@
   <div class="knoepfe"><button class="knopf" value="abbruch" formnovalidate>Abbrechen</button><button class="knopf haupt" value="ok">Eintragen</button></div>
 </form></dialog>
 
+<!-- ================= REZEPT ================= -->
+<dialog id="d-rezept"><div class="bogen">
+  <div class="rz-kopf"><span class="rz-ic" id="rz-d-ic" aria-hidden="true"></span><div><h2 id="rz-d-name"></h2><p class="leise" id="rz-d-info"></p></div></div>
+  <div class="rz-werte" id="rz-d-werte"></div>
+  <div class="zeile"><span>Deine Portion</span><div class="stepper"><button type="button" id="rz-d-fminus" aria-label="kleiner">−</button><b id="rz-d-f">1 Portion</b><button type="button" id="rz-d-fplus" aria-label="größer">+</button></div></div>
+  <div class="rz-tag" id="rz-d-tag"></div>
+  <div class="kopfzeile" style="margin-top:14px"><h3 id="rz-d-zutaten-titel" style="margin:0">Zutaten</h3>
+    <div class="stepper klein"><button type="button" id="rz-d-minus" aria-label="weniger Portionen">−</button><b id="rz-d-pers">1</b><button type="button" id="rz-d-plus" aria-label="mehr Portionen">+</button></div></div>
+  <ul class="rz-zutaten" id="rz-d-zutaten"></ul>
+  <h3>So geht's</h3>
+  <ol class="rz-schritte" id="rz-d-schritte"></ol>
+  <p class="leise klein" id="rz-d-hinweis"></p>
+  <div class="knoepfe"><button class="knopf" id="rz-d-teilen">🛒 Einkaufsliste</button><button class="knopf" id="rz-d-gericht">⭐ Als Gericht</button></div>
+  <div class="knoepfe" style="margin-top:8px"><button class="knopf" id="rz-d-zu">Schließen</button><button class="knopf haupt" id="rz-d-eintragen">Gegessen – eintragen</button></div>
+</div></dialog>
+
 <!-- ================= KI ================= -->
 <dialog id="d-ki"><div class="bogen">
   <h2 id="ki-titel">Foto (KI)</h2>
@@ -564,14 +607,25 @@
   <div class="zeile"><label for="e-vergleichzeigen">„Gestern um diese Zeit“</label><input type="checkbox" id="e-vergleichzeigen"></div>
   <div class="zeile"><label for="e-hinweiszeigen">Hinweis und „Mein Grund“</label><input type="checkbox" id="e-hinweiszeigen"></div>
   <div class="zeile"><label for="e-wochenstreifen">Wochenstreifen (Mo–So) auf der Startseite</label><input type="checkbox" id="e-wochenstreifen"></div>
+  <h3>Essen-Seite</h3>
+  <div class="zeile"><label for="e-rezeptidee">„Was koche ich?“ mit Rezeptidee</label><input type="checkbox" id="e-rezeptidee"></div>
 </section>
 <section class="einst-seite" data-seite="essen" hidden>
   <div class="zeile"><label for="e-wasser">Wasser-Knöpfe</label>
     <select id="e-wasser"><option value="200-330">+200 / +330 ml</option><option value="250-500">+250 / +500 ml</option><option value="330-750">+330 / +750 ml</option><option value="500-1000">+500 / +1000 ml</option></select></div>
-  <h3>Ziele</h3>
+  <h3>Kalorien- und Nährwertziel</h3>
   <div class="feldgitter">
     <label>kcal pro Tag<input id="e-kcal" type="number" inputmode="numeric" min="0" max="10000" placeholder="kein Ziel"></label>
     <label>Eiweiß (g)<input id="e-eiweiss" type="number" inputmode="numeric" min="0" max="500" placeholder="kein Ziel"></label>
+    <label>Kohlenhydrate (g)<input id="e-kh" type="number" inputmode="numeric" min="0" max="1500" placeholder="kein Ziel"></label>
+    <label>Fett (g)<input id="e-fett" type="number" inputmode="numeric" min="0" max="500" placeholder="kein Ziel"></label>
+  </div>
+  <div class="zeile"><label for="e-makroauto">Kohlenhydrate und Fett automatisch aus kcal und Eiweiß</label><input type="checkbox" id="e-makroauto"></div>
+  <div class="zeile" id="zeile-fettanteil"><label for="e-fettanteil">Anteil Fett</label>
+    <select id="e-fettanteil"><option value="25">25 %</option><option value="30">30 % (DGE-Richtwert)</option><option value="35">35 %</option></select></div>
+  <div class="makroaufteilung" id="e-makrobild"></div>
+  <h3>Trinken und Schritte</h3>
+  <div class="feldgitter">
     <label>Trinken (ml)<input id="e-trinken" type="number" inputmode="numeric" min="0" max="8000"></label>
     <label>Schritte<input id="e-schritte" type="number" inputmode="numeric" min="0" max="100000" placeholder="kein Ziel"></label>
   </div>
@@ -583,6 +637,7 @@
     <label>Geschlecht<select id="r-geschlecht"><option value="m">männlich</option><option value="w">weiblich</option></select></label>
     <label>Bewegung<select id="r-aktiv"><option value="1.375">wenig (Büro)</option><option value="1.55">mittel</option><option value="1.725">viel (Handwerk, Sport)</option><option value="1.9">sehr viel</option></select></label>
     <label>Ziel<select id="r-ziel"><option value="0">Gewicht halten</option><option value="300">Muskeln aufbauen</option><option value="-400">abnehmen</option></select></label>
+    <label>Eiweiß<select id="r-eiweiss"><option value="1.2">1,2 g pro kg (normal aktiv)</option><option value="1.6">1,6 g pro kg (Muskelaufbau)</option><option value="2">2,0 g pro kg (viel Training, Diät)</option></select></label>
   </div>
   <div class="ergebnis" id="r-ergebnis"></div>
   <button class="textknopf" id="r-rechnen">Ausrechnen und übernehmen</button>
@@ -694,15 +749,16 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.15-7"></script>
-<script src="lebensmittel.js?v=2026.12.15-7"></script>
-<script src="essen.js?v=2026.12.15-7"></script>
-<script src="koerper.js?v=2026.12.15-7"></script>
-<script src="verlauf.js?v=2026.12.15-7"></script>
-<script src="raenge.js?v=2026.12.15-7"></script>
-<script src="motivation.js?v=2026.12.15-7"></script>
-<script src="workout.js?v=2026.12.15-7"></script>
-<script src="ansicht.js?v=2026.12.15-7"></script>
+<script src="app.js?v=2026.12.16-1"></script>
+<script src="lebensmittel.js?v=2026.12.16-1"></script>
+<script src="essen.js?v=2026.12.16-1"></script>
+<script src="rezepte.js?v=2026.12.16-1"></script>
+<script src="koerper.js?v=2026.12.16-1"></script>
+<script src="verlauf.js?v=2026.12.16-1"></script>
+<script src="raenge.js?v=2026.12.16-1"></script>
+<script src="motivation.js?v=2026.12.16-1"></script>
+<script src="workout.js?v=2026.12.16-1"></script>
+<script src="ansicht.js?v=2026.12.16-1"></script>
 <script>start();</script>
 </body>
 </html>

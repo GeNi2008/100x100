@@ -213,7 +213,34 @@ function rezeptWerte(r) {
   return (r._w = w);
 }
 const istVegetarisch = r => r.veg ?? !r.z.some(z => typeof z !== "string" && !z.w && /\bf\b/.test(ZUTATEN[z[0]]?.[8] || ""));
-const hatMerkmal = (r, m) => m === "schnell" ? r.min <= 15 : m === "vegetarisch" ? istVegetarisch(r) : (r.t || []).includes(m);
+const hatMerkmal = (r, m) => m === "schnell" ? r.min > 0 && r.min <= 15 : m === "vegetarisch" ? istVegetarisch(r) : (r.t || []).includes(m);
+
+/* ---------- Große Sammlung: über 6.000 Rezepte aus dem Koch-Wiki und dem Wikibooks-Kochbuch (CC BY-SA).
+   Nur die Übersicht wird geladen (Name, Nährwerte pro Portion, Merkmale); Zutaten und Schritte erst beim Öffnen. */
+const SAMMLUNG_V = "2026.12.16";
+let SAMMLUNG = [], sammlungKopf = null, sammlungLaedt = null, sammlungFehler = false;
+const MASKE = [["fruehstueck", 1], ["mittag", 2], ["snack", 4], ["abend", 8]];
+function sammlungLaden() {
+  if (sammlungLaedt || SAMMLUNG.length) return sammlungLaedt;
+  sammlungFehler = false;
+  sammlungLaedt = fetch(`rezepte/index.json?v=${SAMMLUNG_V}`).then(a => { if (!a.ok) throw new Error(a.status); return a.json(); }).then(j => {
+    sammlungKopf = j;
+    SAMMLUNG = j.r.map((x, i) => ({ id: "s" + i, nr: i, n: x[0], ic: x[1], m: MASKE.filter(([, b]) => x[2] & b).map(([k]) => k), min: x[3], port: x[4],
+      _w: { kcal: x[5], eiweiss: x[6], kh: x[7], fett: x[8] }, veg: !!(x[9] & 1), suess: !!(x[9] & 2), beilage: !!(x[9] & 4),
+      t: [x[9] & 16 ? "guenstig" : "", x[9] & 32 ? "vorbereiten" : ""].filter(Boolean), zt: x[10], gross: true }));
+    rangSpeicher.clear(); zeichne();
+  }).catch(() => { sammlungLaedt = null; sammlungFehler = true; zeichne(); });
+  return sammlungLaedt;
+}
+// Details (Zutaten, Schritte) blockweise je 100 Rezepte
+const BLOECKE = new Map();
+function detailLaden(r) {
+  const b = Math.floor(r.nr / 100);
+  if (!BLOECKE.has(b)) BLOECKE.set(b, fetch(`rezepte/t${b}.json?v=${SAMMLUNG_V}`).then(a => { if (!a.ok) throw new Error(a.status); return a.json(); })
+    .catch(e => { BLOECKE.delete(b); throw e; }));
+  return BLOECKE.get(b).then(j => { const d = j[String(r.nr)]; r.detail = { q: d[0], qt: d[1], z: d[2], s: d[3], hw: d[4] }; return r; });
+}
+const normSuche = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
 
 // Was heute noch übrig ist, und wie viel davon auf diese Mahlzeit fällt
 function restHeute() {
@@ -235,37 +262,53 @@ function mahlzeitZiel(m) {
 }
 
 // Wie gut passt ein Rezept? Beste Portionsgröße (½ bis 1½) suchen, Eiweiß zählt am meisten, zu viel Fett/Kohlenhydrate kostet Punkte
-function bewerte(r, t) {
-  const w = rezeptWerte(r), { rest } = restHeute();
+function bewerte(r, t, rest = restHeute().rest) {
+  const w = rezeptWerte(r);
   let best = null;
   for (let f = .5; f <= 1.501; f += .25) {                 // mehr als 1½ Portionen auf einmal schlägt die App nicht vor
     const k = w.kcal * f;
     let kosten = Math.abs(k - t.kcal) / Math.max(t.kcal, 150) + Math.abs(f - 1) * .15;
-    if (t.eiweiss > 5) kosten += Math.max(0, t.eiweiss - w.eiweiss * f) / t.eiweiss * 1.2;
+    if (t.eiweiss > 5) kosten += Math.max(0, t.eiweiss - w.eiweiss * f) / t.eiweiss * 1.2 + Math.max(0, w.eiweiss * f - t.eiweiss * 1.6) / t.eiweiss * .4;
     if (rest.fett != null) kosten += Math.max(0, w.fett * f - Math.max(rest.fett, t.fett) - 5) / Math.max(rest.fett + 20, 30) * .8;
     if (rest.kh != null) kosten += Math.max(0, w.kh * f - Math.max(rest.kh, t.kh) - 10) / Math.max(rest.kh + 40, 60) * .5;
     if (!best || kosten < best.kosten) best = { f, kosten };
   }
-  return { r, f: best.f, kosten: best.kosten };
+  return { r, f: best.f, kosten: best.kosten - (r.gross ? 0 : .06) };      // eigene App-Rezepte leicht bevorzugt (Mengen geprüft)
 }
+const rangSpeicher = new Map();
 function rangliste(m, filter = []) {
-  const t = mahlzeitZiel(m);
-  return REZEPTE.filter(r => r.m.includes(m) && filter.every(x => hatMerkmal(r, x))).map(r => bewerte(r, t)).sort((a, b) => a.kosten - b.kosten);
+  const t = mahlzeitZiel(m), rest = restHeute().rest, schluessel = [m, filter.join(), JSON.stringify(t), JSON.stringify(rest), SAMMLUNG.length].join("|");
+  if (rangSpeicher.has(schluessel)) return rangSpeicher.get(schluessel);
+  const pool = REZEPTE.concat(SAMMLUNG.filter(r => !r.beilage && (!r.suess || m === "snack" || m === "fruehstueck") && r._w.kcal <= 1300 && r._w.eiweiss <= 95));
+  const liste = pool.filter(r => r.m.includes(m) && filter.every(x => hatMerkmal(r, x))).map(r => bewerte(r, t, rest)).sort((a, b) => a.kosten - b.kosten);
+  if (rangSpeicher.size > 30) rangSpeicher.clear();
+  rangSpeicher.set(schluessel, liste);
+  return liste;
+}
+// Suche über Namen und Hauptzutaten; Treffer in der gewählten Mahlzeit zuerst, nach Passung
+function suche(text, m, filter = []) {
+  const woerter = normSuche(text).split(/[\s,]+/).filter(w => w.length >= 2);
+  if (!woerter.length) return [];
+  const t = mahlzeitZiel(m), rest = restHeute().rest;
+  return REZEPTE.concat(SAMMLUNG).filter(r => { const h = normSuche(r.n + " " + (r.zt || r.z.filter(z => typeof z !== "string").map(z => z.w ? z.name : ZUTATEN[z[0]]?.[0] || "").join(" ")));
+      return woerter.every(w => h.includes(w)) && filter.every(x => hatMerkmal(r, x)); })
+    .map(r => { const x = bewerte(r, t, rest); if (!r.m.includes(m)) x.kosten += 5; return x; }).sort((a, b) => a.kosten - b.kosten);
 }
 
 /* ---------- Anzeige */
-let rzMahlzeit = null, rzFilter = laden("lz_rezeptfilter", []), rzVersatz = 0;
-const anteilText = f => f === 1 ? "1 Portion" : f === .5 ? "½ Portion" : f === 1.5 ? "1½ Portionen" : f === 2 ? "2 Portionen" : `${zahlDe(f)} Portionen`;
+let rzMahlzeit = null, rzFilter = laden("lz_rezeptfilter", []), rzVersatz = 0, rzSuche = "", rzAnzahl = 8;
+const anteilText = f => ({ .5: "½ Portion", .75: "¾ Portion", 1: "1 Portion", 1.25: "1¼ Portionen", 1.5: "1½ Portionen", 1.75: "1¾ Portionen", 2: "2 Portionen" })[f] || `${zahlDe(f)} Portionen`;
 const werteText = (w, f = 1) => `${tausender(w.kcal * f)} kcal · ${Math.round(w.eiweiss * f)} g Eiweiß`;
 function rezeptKarte(x, gross) {
-  const w = rezeptWerte(x.r), t = [`⏱ ${x.r.min} Min.`, istVegetarisch(x.r) ? "🥕" : "", (x.r.t || []).includes("vorbereiten") ? "📦" : ""].filter(Boolean).join(" ");
+  const w = rezeptWerte(x.r), t = [x.r.min ? `⏱ ${x.r.min >= 120 ? zahlDe(Math.round(x.r.min / 30) / 2) + " Std." : x.r.min + " Min."}` : "", istVegetarisch(x.r) ? "🥕" : "", (x.r.t || []).includes("vorbereiten") ? "📦" : "", x.r.suess ? "süß" : ""].filter(Boolean).join(" ");
   return `<button class="rezeptkarte${gross ? " gross" : ""}" data-rezept="${x.r.id}" data-f="${x.f}"><span class="ic" aria-hidden="true">${x.r.ic}</span>
     <span class="t"><b>${esc(x.r.n)}</b><small>${t}${x.f !== 1 ? ` · ${anteilText(x.f)}` : ""}</small>
     <span class="werte">${tausender(w.kcal * x.f)} kcal <i>E ${Math.round(w.eiweiss * x.f)}</i> <i>K ${Math.round(w.kh * x.f)}</i> <i>F ${Math.round(w.fett * x.f)}</i></span></span><span class="pf" aria-hidden="true">›</span></button>`;
 }
 function rezeptKlicks(box) {
-  box.querySelectorAll("[data-rezept]").forEach(b => b.onclick = () => rezeptOeffnen(REZEPTE.find(r => r.id === b.dataset.rezept), +b.dataset.f));
+  box.querySelectorAll("[data-rezept]").forEach(b => b.onclick = () => rezeptOeffnen(rezeptMitId(b.dataset.rezept), +b.dataset.f));
 }
+const rezeptMitId = id => id.startsWith("s") ? SAMMLUNG[+id.slice(1)] : REZEPTE.find(r => r.id === id);
 function restBalken(heute, ziel, dazu = null) {
   return [["kcal", "kcal", "var(--band)"], ["eiweiss", "Eiweiß", "#e8604a"], ["kh", "Kohlenhydr.", "#86b9dc"], ["fett", "Fett", "#9fd39a"]].map(([f, n, c]) => {
     const z = ziel[f], v = heute[f], d = dazu ? dazu[f] : 0;
@@ -284,26 +327,39 @@ RENDER.push(function zeichneRezepte() {
   $("#rz-ziel")?.addEventListener("click", () => { $("#btn-einst").click(); einstSeite("essen"); });
   $("#rz-mahlzeit").innerHTML = MAHLZEITEN.map(([k, n]) => `<button data-rz-m="${k}" aria-pressed="${k === m}">${n.replace("essen", "")}</button>`).join("");
   $("#rz-filter").innerHTML = FILTER.map(([k, n]) => `<button data-rz-f="${k}" aria-pressed="${rzFilter.includes(k)}">${n}</button>`).join("");
-  $$("[data-rz-m]").forEach(b => b.onclick = () => { rzMahlzeit = b.dataset.rzM; rzVersatz = 0; zeichne(); });
-  $$("[data-rz-f]").forEach(b => b.onclick = () => { const k = b.dataset.rzF; rzFilter = rzFilter.includes(k) ? rzFilter.filter(x => x !== k) : [...rzFilter, k]; merken("lz_rezeptfilter", rzFilter); rzVersatz = 0; zeichne(); });
+  $$("[data-rz-m]").forEach(b => b.onclick = () => { rzMahlzeit = b.dataset.rzM; rzVersatz = 0; rzAnzahl = 8; zeichne(); });
+  $$("[data-rz-f]").forEach(b => b.onclick = () => { const k = b.dataset.rzF; rzFilter = rzFilter.includes(k) ? rzFilter.filter(x => x !== k) : [...rzFilter, k]; merken("lz_rezeptfilter", rzFilter); rzVersatz = 0; rzAnzahl = 8; zeichne(); });
 
+  if (!SAMMLUNG.length && !sammlungLaedt && !sammlungFehler) sammlungLaden();
   const liste = rangliste(m, rzFilter);
+  $("#rz-sammlung").innerHTML = SAMMLUNG.length ? `${tausender(REZEPTE.length + SAMMLUNG.length)} Rezepte: ${REZEPTE.length} aus der App und ${tausender(SAMMLUNG.length)} aus dem <a href="https://www.kochwiki.org" target="_blank" rel="noopener">Koch-Wiki</a> und dem <a href="https://de.wikibooks.org/wiki/Kochbuch" target="_blank" rel="noopener">Wikibooks-Kochbuch</a> (Lizenz CC BY-SA). Nährwerte rechnet die App aus den Zutaten – Richtwerte.`
+    : sammlungFehler ? `Die große Rezeptsammlung ließ sich nicht laden (kein Internet?). <button class="textknopf" id="rz-nochmal">Nochmal</button>` : `<span class="lade"></span> Lade über 6.000 weitere Rezepte …`;
+  $("#rz-nochmal")?.addEventListener("click", () => { sammlungLaden(); zeichne(); });
   $("#rz-ziel-text").textContent = t.ohneZiel ? "Ohne Ziel: übliche Portionen." : t.wenig ? "Dein Rest ist fast aufgebraucht – höchstens etwas Kleines." :
     `Für ${MAHLZEIT_FUER[m]} sind etwa ${tausender(t.kcal)} kcal und ${Math.round(t.eiweiss)} g Eiweiß drin.${t.kcal > 1100 ? " Das ist viel für eine Mahlzeit – nimm noch einen Snack dazu." : ""}`;
   const n = Math.min(3, liste.length), start = liste.length > n ? rzVersatz % liste.length : 0;
   const top = Array.from({ length: n }, (_, i) => liste[(start + i) % liste.length]);
   $("#rz-top").innerHTML = top.length ? top.map(x => rezeptKarte(x, true)).join("") : `<p class="leise">Kein Rezept passt zu diesen Filtern.</p>`;
   $("#rz-andere").hidden = liste.length <= 3;
-  $("#rz-anzahl").textContent = liste.length;
-  $("#rz-liste").innerHTML = liste.map(x => rezeptKarte(x, false)).join("");
+  // Suche oder weitere Vorschläge
+  const treffer = rzSuche ? suche(rzSuche, m, rzFilter) : liste.filter(x => !top.includes(x));
+  $("#rz-top-block").hidden = !!rzSuche;
+  $("#rz-liste-titel").textContent = rzSuche ? (treffer.length ? `${tausender(treffer.length)} Treffer für „${rzSuche}“` : `Nichts gefunden für „${rzSuche}“`) : `Weitere Vorschläge (${tausender(treffer.length)})`;
+  $("#rz-liste").innerHTML = treffer.slice(0, rzAnzahl).map(x => rezeptKarte(x, false)).join("");
+  $("#rz-mehr-liste").hidden = treffer.length <= rzAnzahl;
   rezeptKlicks($("#rz-top")); rezeptKlicks($("#rz-liste"));
 
   // Idee auf der Heute-Seite
-  const idee = rangliste(mahlzeitJetzt(), rzFilter)[0];
+  const idee = mahlzeitZiel(mahlzeitJetzt()).wenig ? null : rangliste(mahlzeitJetzt(), rzFilter)[0];
   $("#block-rezeptidee").hidden = !idee || geraet.rezeptIdee === false;
   if (idee) { $("#rz-idee").innerHTML = rezeptKarte(idee, true); rezeptKlicks($("#rz-idee")); }
 });
 $("#rz-andere").onclick = () => { rzVersatz += 3; zeichne(); };
+$("#rz-mehr-liste").onclick = () => { rzAnzahl += 20; zeichne(); };
+let rzSucheZeit = 0;
+$("#rz-suche").addEventListener("input", e => { clearTimeout(rzSucheZeit); rzSucheZeit = setTimeout(() => { rzSuche = e.target.value.trim(); rzAnzahl = 8; zeichne(); }, 250); });
+// Sammlung früh im Hintergrund laden, damit Startseite und Essen-Seite gleich alle Rezepte nutzen
+(window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => sammlungLaden());
 $("#rz-mehr").onclick = () => { unterZeigen("p-essen", "rezepte"); window.scrollTo(0, 0); };
 
 /* ---------- Rezept-Fenster */
@@ -321,15 +377,29 @@ function mengeText(z, faktor) {
   return `${r} ${/ml/.test(merk) ? "ml" : "g"} ${esc(d[0])}`;
 }
 function rezeptOeffnen(r, f = 1) {
-  rzOffen = r; rzF = f; rzPers = (r.t || []).includes("vorbereiten") && r.port > 1 ? r.port : 1;   // Meal-Prep: gleich für mehrere Tage
-  rezeptZeichnen(); oeffne("#d-rezept");
+  if (!r) return;
+  rzOffen = r; rzF = f; rzPers = (r.t || []).includes("vorbereiten") && r.port > 1 ? Math.min(r.port, 4) : 1;   // Meal-Prep: gleich für mehrere Tage
+  rezeptZeichnen(); oeffne("#d-rezept"); $("#d-rezept .bogen").scrollTop = 0;
+  if (r.gross && !r.detail) detailLaden(r).then(() => { if (rzOffen === r) rezeptZeichnen(); })
+    .catch(() => { if (rzOffen === r) $("#rz-d-zutaten").innerHTML = `<li>Konnte das Rezept nicht laden. Internet an?</li>`; });
+}
+// Menge aus der Quelle umrechnen und hübsch schreiben
+function zahlSchoen(n, einheit) {
+  if (/^(g|kg|ml|l|gramm)$/i.test(einheit) && n >= 10) return tausender(n >= 200 ? Math.round(n / 10) * 10 : Math.round(n / 5) * 5);
+  const v = Math.round(n * 4) / 4 || Math.round(n * 100) / 100, g = Math.floor(v), rest = v - g, b = { .25: "¼", .5: "½", .75: "¾" }[rest];
+  return b ? (g ? `${g}${b}` : b) : zahlDe(v);
+}
+function zeileText(z, faktor) {
+  const [n, einheit, text] = z;
+  if (n == null) return /:$/.test(text) ? `<b>${esc(text)}</b>` : esc(text);
+  return `${zahlSchoen(n * faktor, einheit)} ${esc(einheit)} ${esc(text)}`.replace(/\s+/g, " ");
 }
 function rezeptZeichnen() {
   const r = rzOffen, w = rezeptWerte(r), { ziel, heute } = restHeute(), dazu = {};
   for (const f of FELDER) dazu[f] = w[f] * rzF;
   $("#rz-d-ic").textContent = r.ic || "🍽️";
   $("#rz-d-name").textContent = r.n;
-  $("#rz-d-info").textContent = [`${r.min} Minuten`, istVegetarisch(r) ? "vegetarisch" : "", (r.t || []).includes("vorbereiten") ? "gut zum Vorkochen" : "", r.ki ? "von der KI, Werte geschätzt" : ""].filter(Boolean).join(" · ");
+  $("#rz-d-info").textContent = [r.min ? (r.min >= 120 ? `${zahlDe(Math.round(r.min / 30) / 2)} Stunden` : `${r.min} Minuten`) : "", istVegetarisch(r) ? "vegetarisch" : "", (r.t || []).includes("vorbereiten") ? "gut zum Vorkochen" : "", r.suess ? "süß" : "", r.ki ? "von der KI, Werte geschätzt" : ""].filter(Boolean).join(" · ");
   $("#rz-d-werte").innerHTML = [["kcal", "kcal", ""], ["eiweiss", "Eiweiß", " g"], ["kh", "Kohlenhydr.", " g"], ["fett", "Fett", " g"]]
     .map(([f, n, e]) => `<div><b>${tausender(dazu[f])}<small>${e}</small></b><span>${n}</span></div>`).join("");
   $("#rz-d-f").textContent = anteilText(rzF);
@@ -337,6 +407,17 @@ function rezeptZeichnen() {
   $("#rz-d-pers").textContent = rzPers;
   $("#rz-d-zutaten-titel").textContent = rzPers === 1 ? "Zutaten für deine Portion" : `Zutaten für ${rzPers} Portionen`;
   const faktor = rzF * rzPers / (r.port || 1);
+  $("#rz-d-quelle").innerHTML = "";
+  $("#rz-d-zutaten").classList.toggle("einspaltig", !!r.gross);
+  if (r.gross) {
+    const d = r.detail;
+    $("#rz-d-zutaten").innerHTML = d ? d.z.map(z => `<li${z[0] == null && /:$/.test(z[2]) ? ' class="kopf"' : ""}>${zeileText(z, faktor)}</li>`).join("") : `<li><span class="lade"></span> Lade Rezept …</li>`;
+    $("#rz-d-schritte").innerHTML = d ? d.s.map(s => `<li>${esc(s)}</li>`).join("") : "";
+    $("#rz-d-hinweis").textContent = [...(d?.hw || []), `Im Original für ${r.port} ${r.port === 1 ? "Portion" : "Portionen"}. Nährwerte von der App aus den Zutaten geschätzt (Richtwerte).`].join(" ");
+    if (d) { const q = sammlungKopf?.quellen?.[d.q] || ["Koch-Wiki", "https://www.kochwiki.org/wiki/", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/de/"];
+      $("#rz-d-quelle").innerHTML = `Quelle: <a href="${q[1]}${encodeURIComponent(d.qt.replace(/ /g, "_"))}" target="_blank" rel="noopener">${q[0]}: „${esc(d.qt.replace(/^Kochbuch\/ /, ""))}“</a> von den Autorinnen und Autoren dort, Lizenz <a href="${q[3]}" target="_blank" rel="noopener">${q[2]}</a>. Mengen umgerechnet, Nährwerte ergänzt.`; }
+    return;
+  }
   $("#rz-d-zutaten").innerHTML = r.z.map(z => `<li>${mengeText(z, faktor)}</li>`).join("");
   $("#rz-d-schritte").innerHTML = r.s.map(s => `<li>${esc(s)}</li>`).join("");
   $("#rz-d-hinweis").textContent = r.hinweis || "Nährwerte aus den Zutaten berechnet (Richtwerte, roh gewogen).";
@@ -357,12 +438,14 @@ $("#rz-d-eintragen").onclick = () => {
 $("#rz-d-gericht").onclick = () => {
   const r = rzOffen, w = rezeptWerte(r);
   aktion({ typ: "gericht", gericht: { id: neueId(), name: r.n.slice(0, 60), kcal: rund(w.kcal * rzF), eiweiss: rund(w.eiweiss * rzF, 1), kh: rund(w.kh * rzF, 1), fett: rund(w.fett * rzF, 1),
-    zutaten: r.z.filter(z => typeof z !== "string").map(z => z.w ? z.name : ZUTATEN[z[0]][0]) } });
+    zutaten: r.gross ? (r.detail?.z || []).filter(z => z[0] != null).map(z => z[2].slice(0, 40)).slice(0, 12) : r.z.filter(z => typeof z !== "string").map(z => z.w ? z.name : ZUTATEN[z[0]][0]) } });
   toast(`„${r.n}“ ist jetzt bei „Meine Gerichte“`);
 };
 $("#rz-d-teilen").onclick = async () => {
   const r = rzOffen, faktor = rzF * rzPers / (r.port || 1);
-  const text = `${r.n} (${rzPers} ${rzPers === 1 ? "Portion" : "Portionen"})\n` + r.z.filter(z => typeof z !== "string").map(z => "• " + mengeText(z, faktor).replace(/<\/?small>/g, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&")).join("\n");
+  const ent = t => t.replace(/<\/?small>/g, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  const zeilen = r.gross ? (r.detail?.z || []).map(z => (z[0] == null && /:$/.test(z[2]) ? "" : "• ") + ent(zeileText(z, faktor))) : r.z.filter(z => typeof z !== "string").map(z => "• " + ent(mengeText(z, faktor)));
+  const text = `${r.n} (${rzPers} ${rzPers === 1 ? "Portion" : "Portionen"})\n` + zeilen.join("\n");
   try { if (navigator.share) await navigator.share({ title: "Einkaufsliste", text }); else { await navigator.clipboard.writeText(text); toast("Einkaufsliste kopiert"); } }
   catch (e) { if (e.name !== "AbortError") { try { await navigator.clipboard.writeText(text); toast("Einkaufsliste kopiert"); } catch { toast("Teilen ging nicht"); } } }
 };

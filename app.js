@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.16-1";
+const APP_VERSION = "2026.12.16-2";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -871,6 +871,7 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["📚", "Über 6.200 Rezepte", "Essen → Rezepte: Jetzt sind über 6.200 Rezepte aus dem Koch-Wiki und dem Wikibooks-Kochbuch dabei. Die App schlägt die vor, die zu deinem Rest passen. Neu ist die Suche nach Gericht oder Zutat, z. B. „Hähnchen Reis“ oder „Linsen“. Bei jedem Rezept steht die Quelle.", "2026.12.16-2"],
   ["🎯", "Ziel für Eiweiß, Kohlenhydrate und Fett", "Unter ⚙ → Essen und Trinken stellst du kcal und Eiweiß ein, Kohlenhydrate und Fett rechnet die App aus (Fett 30 % nach DGE) – oder du trägst alles selbst ein. Auf der Essen-Seite siehst du, wie viel noch fehlt.", "2026.12.16-1"],
   ["👨‍🍳", "Rezepte, die zu deinem Rest passen", "Essen → Rezepte: 37 einfache Gerichte, sortiert danach, was heute noch fehlt – mit passender Portion, Einkaufsliste und „Gegessen – eintragen“. Mit Gemini-Schlüssel erfindet die KI auch Gerichte aus dem, was du da hast.", "2026.12.16-1"],
   ["🔤", "Schrift im KI-Feld lesbar", "Beim Beschreiben mit KI war die Schrift dunkel auf dunklem Grund. Jetzt ist sie hell (bzw. dunkel im hellen Thema).", "2026.12.16-1"],
@@ -897,7 +898,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.16-1" → [2026, 12, 16, 1]
+// Versionen vergleichen: "2026.12.16-2" → [2026, 12, 16, 2]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);

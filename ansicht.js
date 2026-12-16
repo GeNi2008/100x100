@@ -91,6 +91,7 @@ const KACHELN = [
       const eiw = zl.eiweiss ? ` · ${zl.eiweiss > w.eiweiss ? `${Math.round(zl.eiweiss - w.eiweiss)} g Eiweiß` : "Eiweiß ✓"}` : "";
       return { wert: `${tausender(w.kcal)} kcal`, info: z ? (w.kcal <= z ? `noch ${tausender(z - w.kcal)}${eiw}` : `${tausender(w.kcal - z)} drüber`) : "kein Ziel gesetzt", anteil: z ? w.kcal / z : null }; } },
   { id: "rezept", ic: "👨‍🍳", titel: "Rezeptidee", zeigen: () => geraet.tabEssen !== false && typeof rangliste === "function", ziel: ["essen", "rezepte"], daten: () => {
+      if (mahlzeitZiel(mahlzeitJetzt()).wenig) return { wert: "Ziel erreicht ✓", info: "Heute passt nichts Großes mehr" };
       const x = rangliste(mahlzeitJetzt(), rzFilter)[0]; if (!x) return { wert: "–", info: "Rezepte ansehen" };
       const w = rezeptWerte(x.r);
       return { wert: x.r.n, klein: true, info: `${x.r.ic} ${tausender(w.kcal * x.f)} kcal · ${Math.round(w.eiweiss * x.f)} g Eiweiß` }; } },

@@ -11,7 +11,7 @@ Eine kleine App für die Challenge „100 Tage, jeden Tag 100 Liegestütze“.
 
 - Körper-Rang: Rang pro Muskel (Holz bis Titan) aus bestem Satz und Wochenmenge, Figur vorne und hinten; Klimmzüge und Rudern als Übungen
 - Ernährungsziel: kcal, Eiweiß, Kohlenhydrate und Fett (automatisch: Fett 30 % nach DGE, Kohlenhydrate als Rest, oder selbst eintragen)
-- Rezepte (`rezepte.js`): 37 Gerichte, Nährwerte aus den Zutaten berechnet, sortiert nach dem Rest des Tages, Portion wird angepasst, Einkaufsliste, direkt eintragen; KI-Rezept aus dem, was da ist
+- Rezepte (`rezepte.js`): 37 eigene Gerichte plus über 6.200 Rezepte aus Koch-Wiki und Wikibooks-Kochbuch (Ordner `rezepte/`, CC BY-SA, siehe `rezepte/LIZENZ.md`; Nährwerte aus den Zutaten geschätzt); eigene Gerichte: Nährwerte aus den Zutaten berechnet, sortiert nach dem Rest des Tages, Portion wird angepasst, Einkaufsliste, direkt eintragen; Suche nach Gericht oder Zutat; KI-Rezept aus dem, was da ist
 - Aufbau: Startseite mit Tagesstand, Wochenstreifen, „Als Nächstes“ und Kacheln zu allen Bereichen; Unter-Reiter nur bei Training, Essen (Heute · Rezepte) und Verlauf; Tipps zum Aufklappen, Einstellungen als Menü; Themen Tafel (dunkel), Papier (hell), Schwarz und „wie das Handy“
 - Einstellungen: Pause-Timer nach jedem Satz, Satzgröße, Max-Test-Abstand, Kamera (Start, automatisch speichern, Bildschirm an), Töne, Sprechtempo, Farbe, Schriftgröße, Startseite, Bereiche ausblenden, Spiel-Elemente, Animationen, Erfolgsmeldungen, Kreidestriche, Schnellknöpfe, Pausenzeiten, Pausenton, Wasser-Knöpfe
 

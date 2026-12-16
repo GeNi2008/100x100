@@ -728,3 +728,7 @@ nav button[aria-selected="true"] svg { stroke:var(--band); }
 .filterchips { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
 .filterchips::-webkit-scrollbar { display:none; }
 .filterchips button { flex:none; padding:6px 10px; font-size:13.5px; }
+.suchfeld { margin-top:10px; }
+.rz-quelle a, #rz-sammlung a { color:var(--kreide-2); }
+.rz-zutaten li.kopf { columns:auto; column-span:all; border-bottom:0; padding-top:10px; }
+.rz-zutaten.einspaltig { columns:1; }

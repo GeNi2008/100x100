@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.16-1">
+<link rel="stylesheet" href="style.css?v=2026.12.16-2">
 </head>
 <body data-tab="start">
 
@@ -164,16 +164,19 @@
     <div data-u="rezepte" class="rz-wahl">
       <div class="segment" id="rz-mahlzeit" role="group" aria-label="Mahlzeit"></div>
       <div class="chips filterchips" id="rz-filter" role="group" aria-label="Filter"></div>
+      <input type="search" class="feld suchfeld" id="rz-suche" placeholder="🔍 Rezept oder Zutat suchen, z. B. „Hähnchen Reis“" enterkeyhint="search" autocomplete="off">
     </div>
-    <div data-u="rezepte" class="block">
+    <div data-u="rezepte" class="block" id="rz-top-block">
       <div class="kopfzeile"><h3 style="margin:0">Passt jetzt am besten</h3><button class="textknopf" id="rz-andere">🔀 Andere</button></div>
       <p class="leise klein" id="rz-ziel-text" style="margin:4px 0 8px"></p>
       <div class="rezeptkarten" id="rz-top"></div>
     </div>
-    <details data-u="rezepte" class="block mehr" id="rz-alle">
-      <summary>Alle <span id="rz-anzahl"></span> passenden Rezepte, nach Passung sortiert</summary>
+    <div data-u="rezepte" class="block">
+      <h3 id="rz-liste-titel">Weitere Vorschläge</h3>
       <div class="rezeptliste" id="rz-liste"></div>
-    </details>
+      <button class="knopf" id="rz-mehr-liste" style="width:100%;margin-top:10px">Mehr zeigen</button>
+      <p class="leise klein" id="rz-sammlung" style="margin:12px 0 0"></p>
+    </div>
     <div data-u="rezepte" class="block">
       <h3>Eigene Idee von der KI</h3>
       <p class="leise klein" style="margin:0">Schreib, was du da hast. Die KI erfindet ein Gericht, das zu deinem Rest passt.</p>
@@ -489,6 +492,7 @@
   <h3>So geht's</h3>
   <ol class="rz-schritte" id="rz-d-schritte"></ol>
   <p class="leise klein" id="rz-d-hinweis"></p>
+  <p class="leise klein rz-quelle" id="rz-d-quelle"></p>
   <div class="knoepfe"><button class="knopf" id="rz-d-teilen">🛒 Einkaufsliste</button><button class="knopf" id="rz-d-gericht">⭐ Als Gericht</button></div>
   <div class="knoepfe" style="margin-top:8px"><button class="knopf" id="rz-d-zu">Schließen</button><button class="knopf haupt" id="rz-d-eintragen">Gegessen – eintragen</button></div>
 </div></dialog>
@@ -749,16 +753,16 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.16-1"></script>
-<script src="lebensmittel.js?v=2026.12.16-1"></script>
-<script src="essen.js?v=2026.12.16-1"></script>
-<script src="rezepte.js?v=2026.12.16-1"></script>
-<script src="koerper.js?v=2026.12.16-1"></script>
-<script src="verlauf.js?v=2026.12.16-1"></script>
-<script src="raenge.js?v=2026.12.16-1"></script>
-<script src="motivation.js?v=2026.12.16-1"></script>
-<script src="workout.js?v=2026.12.16-1"></script>
-<script src="ansicht.js?v=2026.12.16-1"></script>
+<script src="app.js?v=2026.12.16-2"></script>
+<script src="lebensmittel.js?v=2026.12.16-2"></script>
+<script src="essen.js?v=2026.12.16-2"></script>
+<script src="rezepte.js?v=2026.12.16-2"></script>
+<script src="koerper.js?v=2026.12.16-2"></script>
+<script src="verlauf.js?v=2026.12.16-2"></script>
+<script src="raenge.js?v=2026.12.16-2"></script>
+<script src="motivation.js?v=2026.12.16-2"></script>
+<script src="workout.js?v=2026.12.16-2"></script>
+<script src="ansicht.js?v=2026.12.16-2"></script>
 <script>start();</script>
 </body>
 </html>

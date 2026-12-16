@@ -217,7 +217,7 @@ const hatMerkmal = (r, m) => m === "schnell" ? r.min > 0 && r.min <= 15 : m === 
 
 /* ---------- Große Sammlung: über 6.000 Rezepte aus dem Koch-Wiki und dem Wikibooks-Kochbuch (CC BY-SA).
    Nur die Übersicht wird geladen (Name, Nährwerte pro Portion, Merkmale); Zutaten und Schritte erst beim Öffnen. */
-const SAMMLUNG_V = "2026.12.16";
+const SAMMLUNG_V = "2026.12.16b";
 let SAMMLUNG = [], sammlungKopf = null, sammlungLaedt = null, sammlungFehler = false;
 const MASKE = [["fruehstueck", 1], ["mittag", 2], ["snack", 4], ["abend", 8]];
 function sammlungLaden() {
@@ -227,7 +227,7 @@ function sammlungLaden() {
     sammlungKopf = j;
     SAMMLUNG = j.r.map((x, i) => ({ id: "s" + i, nr: i, n: x[0], ic: x[1], m: MASKE.filter(([, b]) => x[2] & b).map(([k]) => k), min: x[3], port: x[4],
       _w: { kcal: x[5], eiweiss: x[6], kh: x[7], fett: x[8] }, veg: !!(x[9] & 1), suess: !!(x[9] & 2), beilage: !!(x[9] & 4),
-      t: [x[9] & 16 ? "guenstig" : "", x[9] & 32 ? "vorbereiten" : ""].filter(Boolean), zt: x[10], gross: true }));
+      t: [x[9] & 16 ? "guenstig" : "", x[9] & 32 ? "vorbereiten" : ""].filter(Boolean), zt: x[10], bild: x[11] ?? -1, bildArt: x[12] || "", gross: true }));
     rangSpeicher.clear(); zeichne();
   }).catch(() => { sammlungLaedt = null; sammlungFehler = true; zeichne(); });
   return sammlungLaedt;
@@ -239,6 +239,17 @@ function detailLaden(r) {
   if (!BLOECKE.has(b)) BLOECKE.set(b, fetch(`rezepte/t${b}.json?v=${SAMMLUNG_V}`).then(a => { if (!a.ok) throw new Error(a.status); return a.json(); })
     .catch(e => { BLOECKE.delete(b); throw e; }));
   return BLOECKE.get(b).then(j => { const d = j[String(r.nr)]; r.detail = { q: d[0], qt: d[1], z: d[2], s: d[3], hw: d[4] }; return r; });
+}
+// Bilder: Fotos aus dem Koch-Wiki (eigenes Foto, Beispielbild eines ähnlichen Gerichts oder Foto der Hauptzutat)
+function bildVon(r) {
+  const k = sammlungKopf; if (!k) return null;
+  let i = r.gross ? r.bild : (k.eigene?.[r.id]?.[0] ?? -1), art = r.gross ? r.bildArt : (k.eigene?.[r.id]?.[1] || "");
+  if (i == null || i < 0 || !k.bilder?.[i]) return null;
+  const pfad = k.bilder[i], src = /^https?:/.test(pfad) ? pfad : (k.bildbasis || "https://www.kochwiki.org/images/") + pfad;
+  const teile = src.split("/images/")[1]?.split("/") || [], datei = teile[0] === "thumb" ? teile[3] : teile[2];
+  const seite = datei ? "https://www.kochwiki.org/wiki/Datei:" + datei : "https://www.kochwiki.org";
+  const text = art.startsWith("B:") ? `Beispielbild: „${art.slice(2)}“` : art.startsWith("Z:") ? `Bild der Hauptzutat (${art.slice(2)})` : "";
+  return { src, seite, text };
 }
 const normSuche = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
 
@@ -301,13 +312,15 @@ const anteilText = f => ({ .5: "½ Portion", .75: "¾ Portion", 1: "1 Portion", 
 const werteText = (w, f = 1) => `${tausender(w.kcal * f)} kcal · ${Math.round(w.eiweiss * f)} g Eiweiß`;
 function rezeptKarte(x, gross) {
   const w = rezeptWerte(x.r), t = [x.r.min ? `⏱ ${x.r.min >= 120 ? zahlDe(Math.round(x.r.min / 30) / 2) + " Std." : x.r.min + " Min."}` : "", istVegetarisch(x.r) ? "🥕" : "", (x.r.t || []).includes("vorbereiten") ? "📦" : "", x.r.suess ? "süß" : ""].filter(Boolean).join(" ");
-  return `<button class="rezeptkarte${gross ? " gross" : ""}" data-rezept="${x.r.id}" data-f="${x.f}"><span class="ic" aria-hidden="true">${x.r.ic}</span>
+  const b = bildVon(x.r);
+  return `<button class="rezeptkarte${gross ? " gross" : ""}" data-rezept="${x.r.id}" data-f="${x.f}"><span class="ic${b ? " foto" : ""}" aria-hidden="true">${x.r.ic}${b ? `<img src="${esc(b.src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}</span>
     <span class="t"><b>${esc(x.r.n)}</b><small>${t}${x.f !== 1 ? ` · ${anteilText(x.f)}` : ""}</small>
     <span class="werte">${tausender(w.kcal * x.f)} kcal <i>E ${Math.round(w.eiweiss * x.f)}</i> <i>K ${Math.round(w.kh * x.f)}</i> <i>F ${Math.round(w.fett * x.f)}</i></span></span><span class="pf" aria-hidden="true">›</span></button>`;
 }
 function rezeptKlicks(box) {
   box.querySelectorAll("[data-rezept]").forEach(b => b.onclick = () => rezeptOeffnen(rezeptMitId(b.dataset.rezept), +b.dataset.f));
 }
+const rezeptNachName = n => REZEPTE.find(r => r.n === n) || SAMMLUNG.find(r => r.n === n);
 const rezeptMitId = id => id.startsWith("s") ? SAMMLUNG[+id.slice(1)] : REZEPTE.find(r => r.id === id);
 function restBalken(heute, ziel, dazu = null) {
   return [["kcal", "kcal", "var(--band)"], ["eiweiss", "Eiweiß", "#e8604a"], ["kh", "Kohlenhydr.", "#86b9dc"], ["fett", "Fett", "#9fd39a"]].map(([f, n, c]) => {
@@ -376,13 +389,48 @@ function mengeText(z, faktor) {
   const r = g >= 200 ? Math.round(g / 10) * 10 : Math.round(g / 5) * 5 || Math.round(g);
   return `${r} ${/ml/.test(merk) ? "ml" : "g"} ${esc(d[0])}`;
 }
+let rzReiter = "zutaten", rzAbgewaehlt = new Set();
 function rezeptOeffnen(r, f = 1) {
   if (!r) return;
-  rzOffen = r; rzF = f; rzPers = (r.t || []).includes("vorbereiten") && r.port > 1 ? Math.min(r.port, 4) : 1;   // Meal-Prep: gleich für mehrere Tage
-  rezeptZeichnen(); oeffne("#d-rezept"); $("#d-rezept .bogen").scrollTop = 0;
-  if (r.gross && !r.detail) detailLaden(r).then(() => { if (rzOffen === r) rezeptZeichnen(); })
+  rzOffen = r; rzF = f; rzReiter = "zutaten"; rzAbgewaehlt = new Set();
+  rzPers = (r.t || []).includes("vorbereiten") && r.port > 1 ? Math.min(r.port, 4) : 1;   // Meal-Prep: gleich für mehrere Tage
+  rezeptZeichnen(); oeffne("#d-rezept"); $("#d-rezept").scrollTop = 0;
+  if (r.gross && !r.detail) detailLaden(r).then(() => { if (rzOffen === r) { rzAbgewaehlt = vorratZeilen(r); rezeptZeichnen(); } })
     .catch(() => { if (rzOffen === r) $("#rz-d-zutaten").innerHTML = `<li>Konnte das Rezept nicht laden. Internet an?</li>`; });
+  else rzAbgewaehlt = vorratZeilen(r);
+  if (!r.gross || r.detail) rezeptZeichnen();
 }
+// eigene App-Rezepte: Zutaten-ID → Name in der großen Tabelle (damit gleiche Zutaten im Einkaufswagen zusammenkommen)
+const EIGEN_SCHLUESSEL = { haehnchen: "hähnchenbrust", pute: "putenbrust", milch: "milch fettarm", joghurt: "joghurt fettarm", broetchen: "brötchen", wrap: "tortilla",
+  oel: "öl", bruehe: "brühe", tomatendose: "dosentomaten", passata: "passierte tomaten", kidney: "kidneybohnen", champignons: "pilze", pfannengemuese: "gemüse",
+  kirschtomaten: "tomate", huettenkaese: "hüttenkäse", frischkaese: "frischkäse", erdnussmus: "nussmus", putenaufschnitt: "kochschinken", fischstaebchen: "fischstäbchen", whey: "eiweißpulver" };
+// Zutatenzeilen einheitlich: Text, Menge, Einheit, Schlüssel, Gang, Vorrat
+function rezeptZeilen(r, faktor) {
+  if (r.gross) {
+    const k = sammlungKopf || {}, vorrat = new Set(k.vorrat || [...VORRAT_STANDARD]);
+    return (r.detail?.z || []).map(z => {
+      const [n, einheit, text, key] = z, kopf = n == null && /:$/.test(text);
+      return { kopf, html: kopf ? `<b>${esc(text)}</b>` : zeileText(z, faktor), n: n == null ? null : n * faktor, einheit, text, key: key || "",
+        gang: k.gang?.[key] ?? 10, vorrat: !kopf && (vorrat.has(key) || (!n && !key)) };
+    });
+  }
+  return r.z.map(z => {
+    if (typeof z === "string") return { html: esc(z), n: null, einheit: "", text: z, key: "salz", gang: 7, vorrat: true };
+    if (z.w) return { html: mengeText(z, faktor), n: Math.round(z[1] * faktor), einheit: "g", text: z.name, key: "", gang: 10, vorrat: false };
+    const d = ZUTATEN[z[0]], g = z[1] * faktor, ganz = /\bg\b/.test(d[8] || ""), ml = /ml/.test(d[8] || "");
+    const stueck = d[5] && ganz ? Math.max(1, Math.round(g / d[5])) : null;
+    return { html: mengeText(z, faktor), n: stueck ?? Math.round(g), einheit: stueck ? "" : ml ? "ml" : "g", text: stueck ? (stueck > 1 ? d[7] : d[6]) : d[0],
+      key: EIGEN_SCHLUESSEL[z[0]] || z[0], gang: ZUTAT_GANG[z[0]] ?? 10, vorrat: ZUTAT_VORRAT.has(z[0]) };
+  });
+}
+const vorratZeilen = r => new Set(rezeptZeilen(r, 1).map((z, i) => z.vorrat ? i : -1).filter(i => i >= 0));
+function reiterZeigen(t) {
+  rzReiter = t;
+  $$("[data-rz-reiter]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rzReiter === t)));
+  $$("[data-rz-teil]").forEach(x => x.hidden = x.dataset.rzTeil !== t);
+}
+$$("[data-rz-reiter]").forEach(b => b.onclick = () => reiterZeigen(b.dataset.rzReiter));
+$("#rz-d-x").onclick = () => $("#d-rezept").close();
 // Menge aus der Quelle umrechnen und hübsch schreiben
 function zahlSchoen(n, einheit) {
   if (/^(g|kg|ml|l|gramm)$/i.test(einheit) && n >= 10) return tausender(n >= 200 ? Math.round(n / 10) * 10 : Math.round(n / 5) * 5);
@@ -397,31 +445,59 @@ function zeileText(z, faktor) {
 function rezeptZeichnen() {
   const r = rzOffen, w = rezeptWerte(r), { ziel, heute } = restHeute(), dazu = {};
   for (const f of FELDER) dazu[f] = w[f] * rzF;
+  // Bild
+  const b = bildVon(r), img = $("#rz-d-img");
+  $("#rz-d-bild").classList.toggle("ohne", !b);
+  if (b) { if (img.getAttribute("src") !== b.src) { img.removeAttribute("src"); img.src = b.src; } img.hidden = false; }
+  else { img.hidden = true; img.removeAttribute("src"); }
+  img.onerror = () => { img.hidden = true; $("#rz-d-bild").classList.add("ohne"); };
+  $("#rz-d-bildtext").innerHTML = b ? `${b.text ? esc(b.text) + " · " : ""}<a href="${esc(b.seite)}" target="_blank" rel="noopener">Foto: Koch-Wiki</a>` : "";
   $("#rz-d-ic").textContent = r.ic || "🍽️";
   $("#rz-d-name").textContent = r.n;
   $("#rz-d-info").textContent = [r.min ? (r.min >= 120 ? `${zahlDe(Math.round(r.min / 30) / 2)} Stunden` : `${r.min} Minuten`) : "", istVegetarisch(r) ? "vegetarisch" : "", (r.t || []).includes("vorbereiten") ? "gut zum Vorkochen" : "", r.suess ? "süß" : "", r.ki ? "von der KI, Werte geschätzt" : ""].filter(Boolean).join(" · ");
+  $("#rz-d-kurz").innerHTML = `<b>${tausender(dazu.kcal)} kcal</b> · ${Math.round(dazu.eiweiss)} g Eiweiß · ${Math.round(dazu.kh)} g KH · ${Math.round(dazu.fett)} g Fett <span class="leise">(${anteilText(rzF)})</span>`;
+  // Nährwerte
   $("#rz-d-werte").innerHTML = [["kcal", "kcal", ""], ["eiweiss", "Eiweiß", " g"], ["kh", "Kohlenhydr.", " g"], ["fett", "Fett", " g"]]
     .map(([f, n, e]) => `<div><b>${tausender(dazu[f])}<small>${e}</small></b><span>${n}</span></div>`).join("");
   $("#rz-d-f").textContent = anteilText(rzF);
   $("#rz-d-tag").innerHTML = ziel.kcal ? `<p class="block-titel">So sieht dein Tag danach aus</p>${restBalken(heute, ziel, dazu)}` : "";
+  // Zutaten mit Häkchen für den Einkaufswagen
   $("#rz-d-pers").textContent = rzPers;
   $("#rz-d-zutaten-titel").textContent = rzPers === 1 ? "Zutaten für deine Portion" : `Zutaten für ${rzPers} Portionen`;
-  const faktor = rzF * rzPers / (r.port || 1);
+  const faktor = rzF * rzPers / (r.port || 1), zeilen = rezeptZeilen(r, faktor);
+  $("#rz-d-zutaten").classList.add("einspaltig");
+  if (r.gross && !r.detail) $("#rz-d-zutaten").innerHTML = `<li><span class="lade"></span> Lade Rezept …</li>`;
+  else $("#rz-d-zutaten").innerHTML = zeilen.map((z, i) => z.kopf ? `<li class="kopf">${z.html}</li>`
+    : `<li><label><input type="checkbox" data-wahl="${i}" ${rzAbgewaehlt.has(i) ? "" : "checked"}><span>${z.html}${z.vorrat ? ' <small class="vorrat">Vorrat</small>' : ""}</span></label></li>`).join("");
+  $$("[data-wahl]").forEach(c => c.onchange = () => { const i = +c.dataset.wahl; c.checked ? rzAbgewaehlt.delete(i) : rzAbgewaehlt.add(i); wagenKnopf(); });
+  wagenKnopf();
+  // Schritte
+  const schritte = r.gross ? (r.detail?.s || []) : r.s;
+  $("#rz-d-schritte").innerHTML = schritte.map(x => x.startsWith("▸ ") ? `<li class="zwischen">${esc(x.slice(2))}</li>` : `<li>${esc(x)}</li>`).join("") || (r.gross ? `<li><span class="lade"></span> Lade …</li>` : "");
+  reiterZeigen(rzReiter);
+  // Hinweis und Quelle
   $("#rz-d-quelle").innerHTML = "";
-  $("#rz-d-zutaten").classList.toggle("einspaltig", !!r.gross);
   if (r.gross) {
     const d = r.detail;
-    $("#rz-d-zutaten").innerHTML = d ? d.z.map(z => `<li${z[0] == null && /:$/.test(z[2]) ? ' class="kopf"' : ""}>${zeileText(z, faktor)}</li>`).join("") : `<li><span class="lade"></span> Lade Rezept …</li>`;
-    $("#rz-d-schritte").innerHTML = d ? d.s.map(s => `<li>${esc(s)}</li>`).join("") : "";
     $("#rz-d-hinweis").textContent = [...(d?.hw || []), `Im Original für ${r.port} ${r.port === 1 ? "Portion" : "Portionen"}. Nährwerte von der App aus den Zutaten geschätzt (Richtwerte).`].join(" ");
     if (d) { const q = sammlungKopf?.quellen?.[d.q] || ["Koch-Wiki", "https://www.kochwiki.org/wiki/", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/de/"];
       $("#rz-d-quelle").innerHTML = `Quelle: <a href="${q[1]}${encodeURIComponent(d.qt.replace(/ /g, "_"))}" target="_blank" rel="noopener">${q[0]}: „${esc(d.qt.replace(/^Kochbuch\/ /, ""))}“</a> von den Autorinnen und Autoren dort, Lizenz <a href="${q[3]}" target="_blank" rel="noopener">${q[2]}</a>. Mengen umgerechnet, Nährwerte ergänzt.`; }
-    return;
+  } else {
+    $("#rz-d-hinweis").textContent = r.hinweis || "Nährwerte aus den Zutaten berechnet (Richtwerte, roh gewogen).";
+    if (b) $("#rz-d-quelle").innerHTML = `Rezept aus der App. Foto aus dem <a href="${esc(b.seite)}" target="_blank" rel="noopener">Koch-Wiki</a> (CC BY-SA).`;
   }
-  $("#rz-d-zutaten").innerHTML = r.z.map(z => `<li>${mengeText(z, faktor)}</li>`).join("");
-  $("#rz-d-schritte").innerHTML = r.s.map(s => `<li>${esc(s)}</li>`).join("");
-  $("#rz-d-hinweis").textContent = r.hinweis || "Nährwerte aus den Zutaten berechnet (Richtwerte, roh gewogen).";
 }
+function wagenKnopf() {
+  const zeilen = rzOffen ? rezeptZeilen(rzOffen, 1).filter((z, i) => !z.kopf && !rzAbgewaehlt.has(i)) : [];
+  const k = $("#rz-d-wagen"); k.disabled = !zeilen.length;
+  k.textContent = zeilen.length ? `🛒 ${zeilen.length} ${zeilen.length === 1 ? "Zutat" : "Zutaten"} in den Einkaufswagen` : "🛒 Nichts ausgewählt";
+}
+$("#rz-d-wagen").onclick = () => {
+  const r = rzOffen, faktor = rzF * rzPers / (r.port || 1);
+  const posten = rezeptZeilen(r, faktor).filter((z, i) => !z.kopf && !rzAbgewaehlt.has(i));
+  if (!posten.length) return;
+  einkaufDazu(posten, r.n + (rzPers > 1 ? ` (${rzPers} Port.)` : ""));
+};
 const FAKTOREN = [.5, .75, 1, 1.25, 1.5, 1.75, 2];
 $("#rz-d-fminus").onclick = () => { rzF = FAKTOREN[Math.max(0, FAKTOREN.indexOf(rzF) - 1)] ?? 1; rezeptZeichnen(); };
 $("#rz-d-fplus").onclick = () => { rzF = FAKTOREN[Math.min(FAKTOREN.length - 1, FAKTOREN.indexOf(rzF) + 1)] ?? 1; rezeptZeichnen(); };
@@ -437,7 +513,7 @@ $("#rz-d-eintragen").onclick = () => {
 };
 $("#rz-d-gericht").onclick = () => {
   const r = rzOffen, w = rezeptWerte(r);
-  aktion({ typ: "gericht", gericht: { id: neueId(), name: r.n.slice(0, 60), kcal: rund(w.kcal * rzF), eiweiss: rund(w.eiweiss * rzF, 1), kh: rund(w.kh * rzF, 1), fett: rund(w.fett * rzF, 1),
+  aktion({ typ: "gericht", gericht: { id: neueId(), name: r.n.slice(0, 60), rezept: r.ki ? undefined : r.n, f: rzF, kcal: rund(w.kcal * rzF), eiweiss: rund(w.eiweiss * rzF, 1), kh: rund(w.kh * rzF, 1), fett: rund(w.fett * rzF, 1),
     zutaten: r.gross ? (r.detail?.z || []).filter(z => z[0] != null).map(z => z[2].slice(0, 40)).slice(0, 12) : r.z.filter(z => typeof z !== "string").map(z => z.w ? z.name : ZUTATEN[z[0]][0]) } });
   toast(`„${r.n}“ ist jetzt bei „Meine Gerichte“`);
 };

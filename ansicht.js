@@ -90,6 +90,9 @@ const KACHELN = [
       const w = tagesWerte(heuteIso()), zl = zieleJetzt(), z = zl.kcal;
       const eiw = zl.eiweiss ? ` · ${zl.eiweiss > w.eiweiss ? `${Math.round(zl.eiweiss - w.eiweiss)} g Eiweiß` : "Eiweiß ✓"}` : "";
       return { wert: `${tausender(w.kcal)} kcal`, info: z ? (w.kcal <= z ? `noch ${tausender(z - w.kcal)}${eiw}` : `${tausender(w.kcal - z)} drüber`) : "kein Ziel gesetzt", anteil: z ? w.kcal / z : null }; } },
+  { id: "einkauf", ic: "🛒", titel: "Einkaufswagen", zeigen: () => (D.einkauf || []).length > 0, ziel: null, auf: () => einkaufAuf(), daten: () => {
+      const l = D.einkauf || [], offen = l.filter(p => !p.erledigt).length, rez = new Set(l.flatMap(p => p.teile.map(t => t.rezept)).filter(x => x !== "Eigene Sachen")).size;
+      return { wert: offen ? `${offen} offen` : "alles da ✓", info: rez ? `aus ${rez} ${rez === 1 ? "Rezept" : "Rezepten"}` : "eigene Liste", anteil: l.length ? 1 - offen / l.length : null }; } },
   { id: "rezept", ic: "👨‍🍳", titel: "Rezeptidee", zeigen: () => geraet.tabEssen !== false && typeof rangliste === "function", ziel: ["essen", "rezepte"], daten: () => {
       if (mahlzeitZiel(mahlzeitJetzt()).wenig) return { wert: "Ziel erreicht ✓", info: "Heute passt nichts Großes mehr" };
       const x = rangliste(mahlzeitJetzt(), rzFilter)[0]; if (!x) return { wert: "–", info: "Rezepte ansehen" };
@@ -159,8 +162,8 @@ RENDER.push(function zeichneStart() {
   }).join("");
   box.querySelectorAll("[data-kachel]").forEach(el => {
     const k = KACHELN.find(x => x.id === el.dataset.kachel);
-    el.onclick = e => { if (e.target.closest("[data-kachel-knopf]")) return; gehZu(...k.ziel); };
-    el.onkeydown = e => { if (e.key === "Enter") gehZu(...k.ziel); };
+    el.onclick = e => { if (e.target.closest("[data-kachel-knopf]")) return; k.auf ? k.auf() : gehZu(...k.ziel); };
+    el.onkeydown = e => { if (e.key === "Enter") k.auf ? k.auf() : gehZu(...k.ziel); };
   });
   box.querySelectorAll("[data-kachel-knopf]").forEach(b => b.onclick = e => { e.stopPropagation(); KACHELN.find(x => x.id === b.dataset.kachelKnopf)._d.knopf[1](); });
 });

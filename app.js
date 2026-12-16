@@ -1,5 +1,5 @@
 "use strict";
-/* 100 × 100 – Grundgerüst: Daten, Liegestütze, Zählen, Timer, Einstellungen, Sicherung.
+/* Stützpunkt (früher „100 × 100“) – Grundgerüst: Daten, Liegestütze, Zählen, Timer, Einstellungen, Sicherung.
    Alles bleibt im Speicher dieses Handys (localStorage). */
 
 /* ================= Hilfen ================= */
@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.16-2";
+const APP_VERSION = "2026.12.16-3";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -94,7 +94,7 @@ function leereDaten() {
       plaene: [{ wenn: "Aufstehen", n: 20 }, { wenn: "Mittagspause", n: 20 }, { wenn: "Feierabend", n: 30 }, { wenn: "Vor dem Schlafen", n: 30 }],
       kcalZiel: 0, eiweissZiel: 0, khZiel: 0, fettZiel: 0, makroAuto: true, fettAnteil: 30, trinkZiel: 2000, schritteZiel: 0, rechner: {},
     },
-    tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {}, workouts: [],
+    tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {}, workouts: [], einkauf: [],
     meta: { erstellt: new Date().toISOString(), letzteSicherung: null },
   };
 }
@@ -177,6 +177,7 @@ function wendeAn(d, a) {
     case "essen": tag("essen", a.datum).push(a.eintrag); tag("essen", a.datum).sort((x, y) => (x.zeit || "").localeCompare(y.zeit || "")); break;
     case "essenAendern": for (const l of Object.values(d.essen)) { const x = l.find(e => e.id === a.id); if (x) { Object.assign(x, a.werte); break; } } break;
     case "gericht": d.gerichte = d.gerichte.filter(g => g.id !== a.gericht.id); d.gerichte.push(a.gericht); break;
+    case "einkauf": d.einkauf = a.liste; break;
     case "loeschen": loescheAusDaten(d, a.id); break;
     case "pause": {
       const t = tag("tage", a.datum); t.saetze = t.saetze || [];
@@ -468,9 +469,9 @@ function uebungSpeichern(typ, n, quelle) {
 document.addEventListener("click", e => { const b = e.target.closest("[data-plus]"); if (b) neuerSatz(+b.dataset.plus); });
 
 let toastTimer;
-function toast(text, rueckgaengig) {
+function toast(text, rueckgaengig, knopfText = "Rückgängig") {
   const t = $("#toast"), k = $("#toast-knopf");
-  $("#toast-text").textContent = text; k.hidden = !rueckgaengig;
+  $("#toast-text").textContent = text; k.hidden = !rueckgaengig; k.textContent = knopfText;
   k.onclick = () => { t.classList.remove("an"); rueckgaengig && rueckgaengig(); };
   t.classList.add("an"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("an"), 4500);
 }
@@ -852,7 +853,7 @@ $("#e-md").onclick = () => { datei(obsidianText(), "Fortschritt (100 Liegestütz
 function obsidianText() {
   const a = auswertung(D), x = xpAuswertung(D);
   const zeilen = ["---", "tags: [projekt, sport, liegestütze, automatisch]", `aktualisiert: ${heuteIso()}`, "---", "# 📈 Fortschritt (100 Liegestütze)", "",
-    "> [!info] Aus der 100×100-App exportiert. Beim nächsten Export einfach ersetzen.", "",
+    "> [!info] Aus der App Stützpunkt (100 Liegestütze) exportiert. Beim nächsten Export einfach ersetzen.", "",
     "| Fortschritt | |", "|---|---|",
     `| **Tag** | ${a.tagNr} von ${a.dauer} |`, `| **Geschafft** | ${a.geschafft} Tage |`, `| **Serie** | 🔥 ${a.serie} (Rekord ${a.besteSerie}) |`,
     `| **Gesamt** | ${tausender(a.gesamt)} von ${tausender(a.zielGesamt)} |`, `| **Bester Satz** | ${a.besterSatz || "–"} |`, `| **Level** | ${x.level} (${x.rang}, ${tausender(x.xp)} XP) |`,
@@ -871,6 +872,9 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["💪", "Die App heißt jetzt Stützpunkt", "Liegestütz + Stützpunkt: deine Basis für Training, Essen und Schlaf. Deine Daten und die Adresse bleiben gleich. Auf dem Startbildschirm ändert sich der Name von selbst oder nach erneutem Hinzufügen.", "2026.12.16-3"],
+  ["📸", "Bilder bei den Rezepten", "Fast jedes Rezept hat jetzt ein Foto aus dem Koch-Wiki: das eigene Foto, ein Beispielbild eines ähnlichen Gerichts oder ein Foto der Hauptzutat. Was es ist, steht am Bild.", "2026.12.16-3"],
+  ["🛒", "Einkaufswagen", "Im Rezept siehst du gleich die Zutaten. Häkchen setzen, „In den Einkaufswagen“ tippen. Der Einkaufswagen sortiert nach Gängen im Supermarkt, fasst gleiche Zutaten zusammen, lässt sich abhaken und teilen. Salz, Öl & Co. sind als Vorrat erst mal abgewählt.", "2026.12.16-3"],
   ["📚", "Über 6.200 Rezepte", "Essen → Rezepte: Jetzt sind über 6.200 Rezepte aus dem Koch-Wiki und dem Wikibooks-Kochbuch dabei. Die App schlägt die vor, die zu deinem Rest passen. Neu ist die Suche nach Gericht oder Zutat, z. B. „Hähnchen Reis“ oder „Linsen“. Bei jedem Rezept steht die Quelle.", "2026.12.16-2"],
   ["🎯", "Ziel für Eiweiß, Kohlenhydrate und Fett", "Unter ⚙ → Essen und Trinken stellst du kcal und Eiweiß ein, Kohlenhydrate und Fett rechnet die App aus (Fett 30 % nach DGE) – oder du trägst alles selbst ein. Auf der Essen-Seite siehst du, wie viel noch fehlt.", "2026.12.16-1"],
   ["👨‍🍳", "Rezepte, die zu deinem Rest passen", "Essen → Rezepte: 37 einfache Gerichte, sortiert danach, was heute noch fehlt – mit passender Portion, Einkaufsliste und „Gegessen – eintragen“. Mit Gemini-Schlüssel erfindet die KI auch Gerichte aus dem, was du da hast.", "2026.12.16-1"],
@@ -898,7 +902,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.16-2" → [2026, 12, 16, 2]
+// Versionen vergleichen: "2026.12.16-3" → [2026, 12, 16, 3]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);

@@ -33,11 +33,13 @@ RENDER.push(function zeichneEssen() {
 
   // Meine Gerichte
   $("#block-gerichte").hidden = !D.gerichte.length;
-  $("#gerichte").innerHTML = D.gerichte.map(g => `<button data-gericht="${esc(g.id)}" title="Lange drücken zum Löschen">${esc(g.name)} · ${tausender(g.kcal)}</button>`).join("");
+  $("#gerichte").innerHTML = D.gerichte.map(g => `<button data-gericht="${esc(g.id)}" title="Lange drücken zum Löschen">${g.rezept ? "📖 " : ""}${esc(g.name)} · ${tausender(g.kcal)}</button>`).join("");
   $$("#gerichte [data-gericht]").forEach(b => {
     const g = D.gerichte.find(x => x.id === b.dataset.gericht);
-    b.onclick = () => eintragBogen({ name: g.name, menge: 1, einheit: "Portion", pro: { kcal: g.kcal, eiweiss: g.eiweiss, kh: g.kh, fett: g.fett },
-      schnell: [["½ Portion", .5], ["1 Portion", 1], ["1½", 1.5], ["2 Portionen", 2]], quelle: "gericht", text: g.zutaten?.length ? `Enthält: ${g.zutaten.join(", ")}` : "" });
+    b.onclick = () => { const rz = g.rezept && typeof rezeptNachName === "function" ? rezeptNachName(g.rezept) : null;
+      if (rz) return rezeptOeffnen(rz, g.f || 1);
+      eintragBogen({ name: g.name, menge: 1, einheit: "Portion", pro: { kcal: g.kcal, eiweiss: g.eiweiss, kh: g.kh, fett: g.fett },
+      schnell: [["½ Portion", .5], ["1 Portion", 1], ["1½", 1.5], ["2 Portionen", 2]], quelle: "gericht", text: g.zutaten?.length ? `Enthält: ${g.zutaten.join(", ")}` : "" }); };
     b.oncontextmenu = ev => { ev.preventDefault(); if (confirm(`Gericht „${g.name}“ löschen?`)) loeschenMitRueckgaengig(g.id, "Gericht gelöscht"); };
   });
 

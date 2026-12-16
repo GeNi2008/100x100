@@ -732,3 +732,47 @@ nav button[aria-selected="true"] svg { stroke:var(--band); }
 .rz-quelle a, #rz-sammlung a { color:var(--kreide-2); }
 .rz-zutaten li.kopf { columns:auto; column-span:all; border-bottom:0; padding-top:10px; }
 .rz-zutaten.einspaltig { columns:1; }
+.marke { margin:2px 0 0; font-family:var(--display); font-weight:800; font-size:13px; letter-spacing:.32em; text-transform:uppercase; color:var(--kreide-3); }
+
+/* ---------- Rezeptkarten mit Foto */
+.rezeptkarte .ic { position:relative; overflow:hidden; }
+.rezeptkarte .ic.foto img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.rezeptkarte.gross .ic { width:64px; height:64px; }
+/* ---------- Rezept-Fenster mit Bild und Reitern */
+dialog.rezeptfenster .bogen { padding-top:0; }
+.rz-bild { position:relative; margin:0 -18px; height:210px; background:linear-gradient(135deg, var(--tafel-3), var(--tafel)); display:grid; place-items:center; overflow:hidden; border-radius:16px 16px 0 0; }
+.rz-bild img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.rz-bild .rz-ic { width:auto; height:auto; background:none; font-size:76px; }
+.rz-bild:not(.ohne) .rz-ic { visibility:hidden; }
+.rz-bild.ohne { height:150px; }
+.rz-x { position:absolute; top:10px; right:10px; width:38px; height:38px; border-radius:50%; border:0; background:rgba(0,0,0,.45); color:#fff; font-size:24px; line-height:1; z-index:2; }
+.rz-bildtext { position:absolute; left:0; right:0; bottom:0; padding:14px 12px 6px; font-size:11.5px; color:#f3f3f3; background:linear-gradient(transparent, rgba(0,0,0,.6)); z-index:1; }
+.rz-bildtext:empty { display:none; }
+.rz-bildtext a { color:#f3f3f3; }
+dialog.rezeptfenster .rz-kopf { display:block; margin-top:12px; }
+.rz-kurz { margin:6px 0 0; font-size:14.5px; }
+.rz-reiter { margin:12px 0 10px; position:sticky; top:0; z-index:3; padding:6px 0; background:var(--tafel-2); }
+.rz-teil h3 { margin-top:4px; }
+.rz-zutaten label { display:flex; gap:10px; align-items:flex-start; cursor:pointer; }
+.rz-zutaten label input { flex:none; margin-top:1px; }
+.rz-zutaten small.vorrat { color:var(--kreide-3); border:1px solid var(--linie); border-radius:8px; padding:0 5px; font-size:11px; }
+.rz-zutaten li:has(input:not(:checked)) span { color:var(--kreide-3); }
+.rz-schritte li.zwischen { list-style:none; margin-left:-22px; font-weight:700; padding-top:10px; }
+.rz-unten { position:sticky; bottom:0; background:var(--tafel-2); padding:10px 0 calc(4px + env(safe-area-inset-bottom)); margin-bottom:calc(-18px - env(safe-area-inset-bottom)); border-top:1px solid var(--linie); z-index:3; }
+/* ---------- Einkaufswagen */
+.wagenleiste { display:flex; align-items:center; gap:10px; width:100%; margin-top:12px; padding:12px 14px; border-radius:var(--r); border:1.5px solid var(--band); background:none; color:var(--kreide); font-size:15.5px; font-weight:600; text-align:left; }
+.wagenleiste span:first-of-type { flex:1; }
+.wagenleiste .pf { color:var(--band); font-size:22px; }
+.ek-rezepte { margin-top:10px; }
+.ek-rezepte button { font-size:13px; }
+.ek-neu { display:flex; gap:8px; margin-top:10px; }
+.ek-neu .feld { margin-top:0; flex:1; }
+.ek-neu .knopf { flex:none; margin:0; }
+.ek-gang { font-size:15px; margin:16px 0 2px; color:var(--kreide-2); }
+.ek-posten { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px dashed var(--linie); cursor:pointer; }
+.ek-posten input { flex:none; width:24px; height:24px; }
+.ek-posten .t { flex:1; min-width:0; font-size:15.5px; }
+.ek-posten .t small { display:block; color:var(--kreide-3); font-size:12px; margin-top:1px; }
+.ek-posten .weg { flex:none; background:none; border:0; color:var(--kreide-3); font-size:20px; padding:0 4px; }
+.ek-posten.fertig .t { text-decoration:line-through; color:var(--kreide-3); }
+.wagenleiste[hidden] { display:none; }

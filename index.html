@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f2e2b">
-<title>100 × 100</title>
+<title>Stützpunkt</title>
+<meta name="apple-mobile-web-app-title" content="Stützpunkt">
+<meta name="application-name" content="Stützpunkt">
 <meta name="description" content="100 Tage, jeden Tag 100 Liegestütze. Zählt mit der Kamera, dazu Kalorien und Trinken.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.16-2">
+<link rel="stylesheet" href="style.css?v=2026.12.16-3">
 </head>
 <body data-tab="start">
 
@@ -36,6 +38,7 @@
 <main>
   <!-- ================= START ================= -->
   <section class="panel" id="p-start" aria-label="Start">
+    <p class="marke" aria-hidden="true">Stützpunkt</p>
     <div class="start-held">
       <div class="start-kopf"><span class="start-zahl" id="start-zahl">0</span><span class="start-rest" id="start-rest">von 100 Liegestützen</span></div>
       <div class="balken start-balken"><i id="start-balken" style="width:0"></i></div>
@@ -160,6 +163,7 @@
     </div>
 
     <!-- Rezepte -->
+    <button data-u="rezepte" type="button" class="wagenleiste" id="rz-wagen" hidden>🛒 <span id="rz-wagen-text">Einkaufswagen</span><span class="pf" aria-hidden="true">›</span></button>
     <div data-u="rezepte" class="block restkarte" id="rest-karte"></div>
     <div data-u="rezepte" class="rz-wahl">
       <div class="segment" id="rz-mahlzeit" role="group" aria-label="Mahlzeit"></div>
@@ -287,7 +291,7 @@
         <li>Du musst ganz zu sehen sein: Kopf, Arme und Füße. Gutes Licht hilft.</li>
         <li>Die App zählt, wenn der Ellbogen unten stark gebeugt und oben fast gestreckt ist. Halbe Liegestütze zählen nicht.</li>
         <li>Nach ein paar Sekunden Pause speichert sie den Satz selbst. Du kannst einfach liegen bleiben und weitermachen.</li>
-        <li><b>Android-App:</b> Unter ⚙ gibt es 100 × 100 auch als App. Die holt Schlaf und Schritte automatisch aus Health Connect – dafür in Samsung Health unter Einstellungen → Health Connect das Teilen von Schlaf und Schritten einschalten.</li>
+        <li><b>Android-App:</b> Unter ⚙ gibt es Stützpunkt auch als App. Die holt Schlaf und Schritte automatisch aus Health Connect – dafür in Samsung Health unter Einstellungen → Health Connect das Teilen von Schlaf und Schritten einschalten.</li>
         <li><b>Von vorne geht auch:</b> Handy etwa 1 m vor deinen Kopf auf den Boden stellen (an eine Flasche lehnen), Kamera schaut dich an. Schultern und beide Hände müssen zu sehen sein. Von vorne kann die App die Körperlinie nicht prüfen – dafür seitlich filmen.</li>
         <li>Bei Liegestützen achtet die Kamera auch auf die Körperlinie: Hängt die Hüfte durch oder ist der Po zu hoch, sagt sie Bescheid und markiert die Linie rot. Bei „streng“ zählt so ein Liegestütz gar nicht.</li>
         <li>Zählt sie zu streng oder zu locker: ⚙ → Kamera-Strenge.</li>
@@ -481,20 +485,43 @@
 </form></dialog>
 
 <!-- ================= REZEPT ================= -->
-<dialog id="d-rezept"><div class="bogen">
-  <div class="rz-kopf"><span class="rz-ic" id="rz-d-ic" aria-hidden="true"></span><div><h2 id="rz-d-name"></h2><p class="leise" id="rz-d-info"></p></div></div>
-  <div class="rz-werte" id="rz-d-werte"></div>
-  <div class="zeile"><span>Deine Portion</span><div class="stepper"><button type="button" id="rz-d-fminus" aria-label="kleiner">−</button><b id="rz-d-f">1 Portion</b><button type="button" id="rz-d-fplus" aria-label="größer">+</button></div></div>
-  <div class="rz-tag" id="rz-d-tag"></div>
-  <div class="kopfzeile" style="margin-top:14px"><h3 id="rz-d-zutaten-titel" style="margin:0">Zutaten</h3>
-    <div class="stepper klein"><button type="button" id="rz-d-minus" aria-label="weniger Portionen">−</button><b id="rz-d-pers">1</b><button type="button" id="rz-d-plus" aria-label="mehr Portionen">+</button></div></div>
-  <ul class="rz-zutaten" id="rz-d-zutaten"></ul>
-  <h3>So geht's</h3>
-  <ol class="rz-schritte" id="rz-d-schritte"></ol>
+<dialog id="d-rezept" class="rezeptfenster"><div class="bogen">
+  <div class="rz-bild" id="rz-d-bild"><img id="rz-d-img" alt="" decoding="async"><span class="rz-ic" id="rz-d-ic" aria-hidden="true"></span>
+    <button type="button" class="rz-x" id="rz-d-x" aria-label="Schließen">×</button><span class="rz-bildtext" id="rz-d-bildtext"></span></div>
+  <div class="rz-kopf"><h2 id="rz-d-name"></h2><p class="leise" id="rz-d-info"></p><p class="rz-kurz" id="rz-d-kurz"></p></div>
+  <div class="segment rz-reiter" role="tablist" aria-label="Rezept">
+    <button type="button" data-rz-reiter="zutaten" aria-pressed="true">🥕 Zutaten</button><button type="button" data-rz-reiter="schritte" aria-pressed="false">👨‍🍳 Zubereitung</button><button type="button" data-rz-reiter="werte" aria-pressed="false">📊 Nährwerte</button>
+  </div>
+  <section class="rz-teil" data-rz-teil="zutaten">
+    <div class="kopfzeile"><h3 id="rz-d-zutaten-titel" style="margin:0">Zutaten</h3>
+      <div class="stepper klein"><button type="button" id="rz-d-minus" aria-label="weniger Portionen">−</button><b id="rz-d-pers">1</b><button type="button" id="rz-d-plus" aria-label="mehr Portionen">+</button></div></div>
+    <p class="leise klein" style="margin:4px 0 0">Häkchen = kommt in den Einkaufswagen. Was du meist da hast (Salz, Öl …) ist abgewählt.</p>
+    <ul class="rz-zutaten" id="rz-d-zutaten"></ul>
+    <button type="button" class="knopf haupt" id="rz-d-wagen" style="width:100%;margin-top:12px">🛒 In den Einkaufswagen</button>
+    <button type="button" class="textknopf" id="rz-d-teilen">Zutaten als Text teilen</button>
+  </section>
+  <section class="rz-teil" data-rz-teil="schritte" hidden>
+    <ol class="rz-schritte" id="rz-d-schritte"></ol>
+  </section>
+  <section class="rz-teil" data-rz-teil="werte" hidden>
+    <div class="rz-werte" id="rz-d-werte"></div>
+    <div class="zeile"><span>Deine Portion</span><div class="stepper"><button type="button" id="rz-d-fminus" aria-label="kleiner">−</button><b id="rz-d-f">1 Portion</b><button type="button" id="rz-d-fplus" aria-label="größer">+</button></div></div>
+    <div class="rz-tag" id="rz-d-tag"></div>
+    <button type="button" class="knopf" id="rz-d-gericht" style="width:100%;margin-top:12px">⭐ Als Gericht speichern</button>
+  </section>
   <p class="leise klein" id="rz-d-hinweis"></p>
   <p class="leise klein rz-quelle" id="rz-d-quelle"></p>
-  <div class="knoepfe"><button class="knopf" id="rz-d-teilen">🛒 Einkaufsliste</button><button class="knopf" id="rz-d-gericht">⭐ Als Gericht</button></div>
-  <div class="knoepfe" style="margin-top:8px"><button class="knopf" id="rz-d-zu">Schließen</button><button class="knopf haupt" id="rz-d-eintragen">Gegessen – eintragen</button></div>
+  <div class="knoepfe rz-unten"><button type="button" class="knopf" id="rz-d-zu">Schließen</button><button type="button" class="knopf haupt" id="rz-d-eintragen">Gegessen – eintragen</button></div>
+</div></dialog>
+
+<!-- ================= EINKAUFSWAGEN ================= -->
+<dialog id="d-einkauf"><div class="bogen">
+  <div class="kopfzeile"><h2 style="margin:0">🛒 Einkaufswagen</h2><span class="leise" id="ek-zahl"></span></div>
+  <div class="chips ek-rezepte" id="ek-rezepte"></div>
+  <form class="ek-neu" id="ek-neu"><input class="feld" id="ek-text" placeholder="+ Eigene Sache, z. B. „1 l Milch“" autocomplete="off" enterkeyhint="done"><button class="knopf" type="submit">Dazu</button></form>
+  <div id="ek-liste"></div>
+  <div class="knoepfe"><button type="button" class="knopf" id="ek-teilen">Teilen</button><button type="button" class="knopf" id="ek-abgehakt">Abgehakte weg</button></div>
+  <div class="knoepfe" style="margin-top:8px"><button type="button" class="knopf" id="ek-leeren">Alles leeren</button><button type="button" class="knopf haupt" id="ek-zu">Fertig</button></div>
 </div></dialog>
 
 <!-- ================= KI ================= -->
@@ -660,7 +687,7 @@
 
   <div id="e-android" hidden>
     <h3>Android-App</h3>
-    <p class="leise" style="margin:0 0 6px">Mit der App holt sich 100 × 100 Schlaf und Schritte automatisch aus Samsung Health (über Health Connect). Updates kommen weiter von selbst.</p>
+    <p class="leise" style="margin:0 0 6px">Mit der App holt sich Stützpunkt Schlaf und Schritte automatisch aus Samsung Health (über Health Connect). Updates kommen weiter von selbst.</p>
     <ol class="leise klein" style="margin:0 0 6px;padding-left:20px">
       <li>Erst hier unten „Sicherung speichern“ (für den Umzug deiner Daten).</li>
       <li>App laden und öffnen, Installation erlauben.</li>
@@ -753,16 +780,17 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.16-2"></script>
-<script src="lebensmittel.js?v=2026.12.16-2"></script>
-<script src="essen.js?v=2026.12.16-2"></script>
-<script src="rezepte.js?v=2026.12.16-2"></script>
-<script src="koerper.js?v=2026.12.16-2"></script>
-<script src="verlauf.js?v=2026.12.16-2"></script>
-<script src="raenge.js?v=2026.12.16-2"></script>
-<script src="motivation.js?v=2026.12.16-2"></script>
-<script src="workout.js?v=2026.12.16-2"></script>
-<script src="ansicht.js?v=2026.12.16-2"></script>
+<script src="app.js?v=2026.12.16-3"></script>
+<script src="lebensmittel.js?v=2026.12.16-3"></script>
+<script src="essen.js?v=2026.12.16-3"></script>
+<script src="einkauf.js?v=2026.12.16-3"></script>
+<script src="rezepte.js?v=2026.12.16-3"></script>
+<script src="koerper.js?v=2026.12.16-3"></script>
+<script src="verlauf.js?v=2026.12.16-3"></script>
+<script src="raenge.js?v=2026.12.16-3"></script>
+<script src="motivation.js?v=2026.12.16-3"></script>
+<script src="workout.js?v=2026.12.16-3"></script>
+<script src="ansicht.js?v=2026.12.16-3"></script>
 <script>start();</script>
 </body>
 </html>

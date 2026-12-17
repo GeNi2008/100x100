@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.17-3";
+const APP_VERSION = "2026.12.17-4";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -936,7 +936,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.17-3" → [2026, 12, 16, 3]
+// Versionen vergleichen: "2026.12.17-4" → [2026, 12, 16, 3]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);

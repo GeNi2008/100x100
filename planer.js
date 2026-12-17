@@ -289,6 +289,11 @@ $("#tm-loeschen").onclick = () => { const x = terminOffen.x; aktion({ typ: "term
 $("#tm-nur-hier").onclick = () => { const x = terminOffen.x, am = terminOffen.am; aktion({ typ: "termin", termin: { ...x, ausnahmen: [...(x.ausnahmen || []), am] } }); $("#d-termin").close();
   toast(`Nur am ${datumDe(am)} gelöscht`, () => aktion({ typ: "termin", termin: x })); };
 $("#tg-zu").onclick = () => $("#d-gtermin").close();
+function kalenderGeholt(st, e) {                                 // nach der Rückkehr von Google (Weiterleitung)
+  if (!st) return toast("Google-Termine gingen nicht: " + (e?.code || e?.message || ""));
+  googleStand = st; try { localStorage.setItem("lz_gkal", JSON.stringify(st)); } catch {}
+  tab("start"); unterZeigen("p-start", "woche"); zeichne(); toast(`${st.termine.length} Google-Termine geladen`);
+}
 $("#wo-google").onclick = async () => {
   if (!window.LZSync?.aktiv?.()) { toast("Erst unter ⚙ → Konto mit Google anmelden"); return einstOeffnenSeite?.("konto"); }
   const k = $("#wo-google"); k.disabled = true; k.classList.add("dreht");

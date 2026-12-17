@@ -196,6 +196,7 @@ async function verbinden() {
     melde({ zustand: !navigator.onLine ? "offline" : wartet ? "sendet" : "live", zuletzt: wartet ? status.zuletzt : Date.now() });
     setTimeout(zusammenfassen, 5000);
   }, e => melde({ zustand: "fehler", fehler: fehlerText(e) })));
+  if (kalenderNachAnmeldung) { kalenderNachAnmeldung = false; kalenderHolen().then(st => window.kalenderGeholt?.(st), e => window.kalenderGeholt?.(null, e)); }
   // Google-Termine (werden von einem Gerät geholt und hier für alle gespeichert)
   abmelder.push(F.onSnapshot(F.doc(...pfad("kalender", "google")), snap => {
     kalenderStand = snap.exists() ? snap.data() : null;
@@ -204,6 +205,35 @@ async function verbinden() {
 }
 
 /* ---------- Anmelden / Abmelden */
+/* Eigene Google-Weiterleitung: Manche Browser (z. B. der in der Claude-App) öffnen keine Anmelde-Fenster, und Firebases
+   eigene Weiterleitung scheitert, weil Browser den Speicher fremder Seiten trennen. Darum direkt zu Google und mit dem
+   Zugriffs-Token (#access_token=…) zurück auf diese Seite; index.html hebt die Antwort auf, bevor die App die Adresse liest. */
+const AUSGESPERRT = ["auth/popup-blocked", "auth/operation-not-supported-in-this-environment", "auth/web-storage-unsupported", "auth/internal-error"];
+function googleUmleitung(scope, extra = {}) {
+  if (!window.GOOGLE_CLIENT_ID) throw new Error("kein Google-Client");
+  const st = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  sessionStorage.setItem("lz_oauth_state", st); localStorage.setItem("lz_sync_umleitung", "1");
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  const werte = { client_id: window.GOOGLE_CLIENT_ID, redirect_uri: new URL("./", location.href).href, response_type: "token", scope, include_granted_scopes: "true", state: st, ...extra };
+  for (const [k, v] of Object.entries(werte)) u.searchParams.set(k, v);
+  location.assign(u.href);
+  return new Promise(() => {});                                   // Seite wird verlassen
+}
+let kalenderNachAnmeldung = false;
+async function umleitungAuswerten() {
+  const antwort = sessionStorage.getItem("lz_oauth"); if (!antwort) return;
+  sessionStorage.removeItem("lz_oauth");
+  const p = new URLSearchParams(antwort), st = sessionStorage.getItem("lz_oauth_state");
+  sessionStorage.removeItem("lz_oauth_state");
+  if (!st || p.get("state") !== st) return melde({ zustand: "fehler", fehler: "Anmeldung nicht erkannt – bitte nochmal" });
+  if (p.get("error")) return melde({ zustand: p.get("error") === "access_denied" ? "aus" : "fehler", fehler: p.get("error") === "access_denied" ? "" : "Google: " + p.get("error") });
+  const token = p.get("access_token");
+  if ((p.get("scope") || "").includes("calendar")) {
+    sessionStorage.setItem("lz_gtoken", token); sessionStorage.setItem("lz_gtoken_bis", String(Date.now() + (+p.get("expires_in") || 3600) * 1000 - 120000));
+    kalenderNachAnmeldung = true;
+  }
+  if (!auth.currentUser) await F.signInWithCredential(auth, F.GoogleAuthProvider.credential(null, token));
+}
 let beobachtet = null;
 function beobachten() {                                          // Firebase laden und auf An-/Abmeldung hören (nur einmal)
   return beobachtet ||= (async () => {
@@ -213,13 +243,13 @@ function beobachten() {                                          // Firebase lad
       if (u) { try { await verbinden(); } catch (e) { melde({ zustand: "fehler", fehler: fehlerText(e) }); } }
       else { abmelder.forEach(f => f()); abmelder = []; basis = null; melde({ an: false, zustand: "abgemeldet", email: "" }); }
     });
-    try { await F.getRedirectResult(auth); } catch {}
+    try { await umleitungAuswerten(); } catch (e) { melde({ zustand: "fehler", fehler: fehlerText(e) }); }
   })();
 }
 async function start() {
   if (!window.FIREBASE_KONFIG) { melde({ zustand: "nicht eingerichtet" }); return; }
   // Firebase (gut 1 MB) nur laden, wenn dieses Gerät angemeldet ist oder gerade von der Google-Anmeldung zurückkommt
-  if (!localStorage.getItem("lz_sync_uid") && !localStorage.getItem("lz_sync_umleitung")) { melde({ zustand: "aus" }); return; }
+  if (!localStorage.getItem("lz_sync_uid") && !localStorage.getItem("lz_sync_umleitung") && !sessionStorage.getItem("lz_oauth")) { melde({ zustand: "aus" }); return; }
   localStorage.removeItem("lz_sync_umleitung");
   await beobachten();
 }
@@ -233,7 +263,7 @@ async function anmelden() {
   await beobachten();
   try { await F.signInWithPopup(auth, anbieter(false)); }
   catch (e) {
-    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") { localStorage.setItem("lz_sync_umleitung", "1"); return F.signInWithRedirect(auth, anbieter(false)); }
+    if (AUSGESPERRT.includes(e.code)) return googleUmleitung("openid email profile", { prompt: "select_account" });
     if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") throw e;
   }
 }
@@ -248,7 +278,9 @@ async function kalenderHolen() {
   if (!nutzer) throw new Error("nicht angemeldet");
   let token = sessionStorage.getItem("lz_gtoken"), ablauf = +sessionStorage.getItem("lz_gtoken_bis") || 0;
   if (!token || ablauf < Date.now() + 60000) {
-    const r = await F.reauthenticateWithPopup(nutzer, anbieter(true));
+    let r;
+    try { r = await F.reauthenticateWithPopup(nutzer, anbieter(true)); }
+    catch (e) { if (AUSGESPERRT.includes(e.code)) return googleUmleitung("https://www.googleapis.com/auth/calendar.readonly", { login_hint: nutzer.email || "" }); throw e; }
     token = F.GoogleAuthProvider.credentialFromResult(r)?.accessToken;
     if (!token) throw new Error("kein Zugriff");
     sessionStorage.setItem("lz_gtoken", token); sessionStorage.setItem("lz_gtoken_bis", String(Date.now() + 50 * 60000));

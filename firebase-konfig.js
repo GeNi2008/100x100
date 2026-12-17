@@ -8,3 +8,5 @@ window.FIREBASE_KONFIG = {
   messagingSenderId: "374880664548",
   appId: "1:374880664548:web:c47d4ee4c418798f5fa5f1"
 };
+// OAuth-Client (öffentlich) für die eigene Google-Weiterleitung, falls ein Browser keine Anmelde-Fenster öffnen kann
+window.GOOGLE_CLIENT_ID = "374880664548-upac5kqtr2f6tp4lfpqklvb46qb1hnvl.apps.googleusercontent.com";

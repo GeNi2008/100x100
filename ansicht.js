@@ -5,6 +5,7 @@
 // Unter-Reiter nur dort, wo es wenige lange Abschnitte gibt (Nielsen Norman Group: Tabs für wenige lange Abschnitte,
 // viele kurze besser auf eine Seite oder zum Aufklappen). Körper ist kurz genug für eine Seite; Essen hat seit den Rezepten zwei lange Teile.
 const UNTERREITER = {
+  "p-start": [["heute", "Heute", "☀️"], ["woche", "Woche", "📅"]],
   "p-heute": [["zaehlen", "Liegestütze", "✋"], ["uebungen", "Weitere Übungen", "🏋️"]],
   "p-essen": [["heute", "Heute", "🍽️"], ["rezepte", "Rezepte", "👨‍🍳"]],
   "p-tage": [["ueberblick", "Überblick", "📊"], ["rang", "Rang", "🏅"], ["zahlen", "Zahlen", "📈"], ["erfolge", "Erfolge", "🏆"]],

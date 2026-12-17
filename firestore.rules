@@ -1,0 +1,10 @@
+rules_version = '2';
+// Stützpunkt: Jedes Google-Konto sieht nur seine eigenen Daten (nutzer/{uid}/…), und nur Niklas' Konto ist zugelassen.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /nutzer/{uid}/{dok=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid
+                         && request.auth.token.email == "nik.gerike@gmail.com" && request.auth.token.email_verified == true;
+    }
+  }
+}

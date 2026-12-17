@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.16-3";
+const APP_VERSION = "2026.12.17-1";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -94,7 +94,7 @@ function leereDaten() {
       plaene: [{ wenn: "Aufstehen", n: 20 }, { wenn: "Mittagspause", n: 20 }, { wenn: "Feierabend", n: 30 }, { wenn: "Vor dem Schlafen", n: 30 }],
       kcalZiel: 0, eiweissZiel: 0, khZiel: 0, fettZiel: 0, makroAuto: true, fettAnteil: 30, trinkZiel: 2000, schritteZiel: 0, rechner: {},
     },
-    tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {}, workouts: [], einkauf: [],
+    tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {}, workouts: [], einkauf: [], termine: [], todos: [], kopf: "",
     meta: { erstellt: new Date().toISOString(), letzteSicherung: null },
   };
 }
@@ -119,22 +119,24 @@ const HATTE_DATEN = localStorage.getItem("lz_daten") != null;
 let D = ergaenzen(laden("lz_daten", null) || leereDaten());
 const GERAET_STANDARD = { ansage: "10", vibration: true, strenge: "normal", tempo: "normal", toene: "normal", autoPause: 0, autoSpeichern: 6,
   kameraStart: "user", wach: true, akzent: "gelb", schrift: "normal", startseite: "start", kachelnAus: [], tabEssen: true, tabKoerper: true, rangZeigen: true,
-  thema: "tafel", animationen: true, feiern: true, spiel: true, pausenTon: "piep", ansageLaut: "normal", schnellSatz: "5-10-20", pausenSatz: "normal",
-  striche: true, vergleichZeigen: true, hinweisZeigen: true, wochenstreifen: true, wasser: "250-500", rezeptIdee: true };
+  thema: "glut", animationen: true, feiern: true, spiel: true, pausenTon: "piep", ansageLaut: "normal", schnellSatz: "5-10-20", pausenSatz: "normal",
+  striche: true, vergleichZeigen: true, hinweisZeigen: true, wochenstreifen: true, wasser: "250-500", rezeptIdee: true, googleKalender: true };
 let geraet = Object.assign({}, GERAET_STANDARD, laden("lz_geraet", {}));
+if (!geraet.glutGesetzt) { geraet.glutGesetzt = true; if (laden("lz_geraet", null)) { if (geraet.thema === "tafel") geraet.thema = "glut"; if (geraet.akzent === "gelb") geraet.akzent = "orange"; } else geraet.akzent = "orange"; merken("lz_geraet", geraet); }   // Look wie im Planer-Video
 if (!geraet.mitStart) { if (geraet.startseite === "heute") geraet.startseite = "start"; geraet.mitStart = true; merken("lz_geraet", geraet); }   // neue Startseite einmalig als Start setzen
 /* Darstellung anwenden: Farbe, Schriftgröße, ausgeblendete Bereiche */
 const AKZENTE = { gelb: ["#f0c33c", "#2a2205"], gruen: ["#7fd18b", "#0f2613"], blau: ["#72b8f0", "#0b1d2c"], orange: ["#f29a4a", "#2b1505"], pink: ["#f291bd", "#2b0b1a"] };
+const AKZENTE_GLUT = { gelb: ["#ffc53d", "#1d1402"], gruen: ["#5fe08a", "#04150a"], blau: ["#5cb8ff", "#03111d"], orange: ["#ff7a2e", "#1c0a02"], pink: ["#ff6fae", "#1d0510"] };
 const AKZENTE_HELL = { gelb: ["#d99b00", "#1f1500"], gruen: ["#2e9a4e", "#ffffff"], blau: ["#2b7bd0", "#ffffff"], orange: ["#e0711a", "#ffffff"], pink: ["#d23f7c", "#ffffff"] };
 const PAUSEN_SAETZE = { kurz: [30, 45, 60, 90], normal: [60, 90, 120, 180], lang: [120, 180, 240, 300] };
 const hellModus = matchMedia("(prefers-color-scheme: light)");
 hellModus.addEventListener?.("change", () => { if (geraet.thema === "system") darstellungAnwenden(); });
 function darstellungAnwenden() {
   const w = document.documentElement, b = document.body;
-  const thema = geraet.thema === "system" ? (hellModus.matches ? "hell" : "tafel") : (geraet.thema || "tafel");
+  const thema = geraet.thema === "system" ? (hellModus.matches ? "hell" : "glut") : (geraet.thema || "glut");
   w.dataset.thema = thema;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", { hell: "#f3f0e7", schwarz: "#000000" }[thema] || "#1f2e2b");
-  const [f, t] = (thema === "hell" ? AKZENTE_HELL : AKZENTE)[geraet.akzent] || AKZENTE.gelb;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", { hell: "#f3f0e7", schwarz: "#000000", glut: "#0c0a09" }[thema] || "#1f2e2b");
+  const [f, t] = (thema === "hell" ? AKZENTE_HELL : thema === "glut" ? AKZENTE_GLUT : AKZENTE)[geraet.akzent] || AKZENTE.gelb;
   w.classList.toggle("ruhig", geraet.animationen === false);
   b.classList.toggle("schlicht", geraet.spiel === false);
   b.classList.toggle("ohne-striche", geraet.striche === false);
@@ -178,6 +180,12 @@ function wendeAn(d, a) {
     case "essenAendern": for (const l of Object.values(d.essen)) { const x = l.find(e => e.id === a.id); if (x) { Object.assign(x, a.werte); break; } } break;
     case "gericht": d.gerichte = d.gerichte.filter(g => g.id !== a.gericht.id); d.gerichte.push(a.gericht); break;
     case "einkauf": d.einkauf = a.liste; break;
+    // Planer: Termine, To-dos, „Kopf frei“ – ganze Einträge ersetzen, damit der Abgleich zwischen Geräten einfach bleibt
+    case "termin": d.termine = d.termine.filter(x => x.id !== a.termin.id); d.termine.push(a.termin); break;
+    case "terminWeg": d.termine = d.termine.filter(x => x.id !== a.id); break;
+    case "todo": { const i = d.todos.findIndex(x => x.id === a.todo.id); if (i >= 0) d.todos[i] = a.todo; else d.todos.push(a.todo); break; }
+    case "todoWeg": d.todos = d.todos.filter(x => x.id !== a.id); break;
+    case "kopf": d.kopf = a.text; break;
     case "loeschen": loescheAusDaten(d, a.id); break;
     case "pause": {
       const t = tag("tage", a.datum); t.saetze = t.saetze || [];
@@ -229,8 +237,22 @@ function aktion(a) {
   const vorher = schnappschuss();
   wendeAn(D, a); REV++;
   speichern();
+  if (window.LZSync?.aktiv()) window.LZSync.senden(a);           // an die anderen Geräte (Google-Konto)
   zeichne(vorher);
 }
+/* Abgleich (sync.mjs) braucht Zugriff auf die Daten */
+window.lzDaten = () => D;
+window.syncUebernehmen = (d, neu) => {                 // Stand von anderen Geräten übernehmen (ohne Feier-Effekte)
+  D = d; REV++; speichern(); if (neu) gezeichnet = -1;
+  zeichne();
+};
+window.syncFrage = () => new Promise(fertig => {
+  const d = $("#d-syncfrage");
+  $("#sf-server").onclick = () => { merken("lz_daten_vor_abgleich", D); d.close(); fertig("server"); };
+  $("#sf-hochladen").onclick = () => { if (confirm("Wirklich die Daten im Konto durch die von diesem Gerät ersetzen?")) { d.close(); fertig("hochladen"); } };
+  $("#sf-abbruch").onclick = () => { d.close(); fertig("abbruch"); };
+  oeffne("#d-syncfrage");
+});
 function loeschenMitRueckgaengig(id, text) {
   const kopie = JSON.parse(JSON.stringify(D));
   const gefunden = loescheAusDaten(kopie, id);
@@ -756,9 +778,10 @@ const EINST_AUSWAHL = [["ansage", "ansage"], ["strenge", "strenge"], ["tempo", "
   ["kamerastart", "kameraStart"], ["akzent", "akzent"], ["schrift", "schrift"], ["startseite", "startseite"], ["thema", "thema"], ["pausenton", "pausenTon"],
   ["ansagelaut", "ansageLaut"], ["schnellsatz", "schnellSatz"], ["pausensatz", "pausenSatz"], ["wasser", "wasser"]];
 const EINST_HAKEN = [["vibration", "vibration"], ["wach", "wach"], ["tab-essen", "tabEssen"], ["tab-koerper", "tabKoerper"], ["rang", "rangZeigen"], ["animationen", "animationen"],
-  ["feiern", "feiern"], ["spiel", "spiel"], ["striche", "striche"], ["vergleichzeigen", "vergleichZeigen"], ["hinweiszeigen", "hinweisZeigen"], ["wochenstreifen", "wochenstreifen"], ["rezeptidee", "rezeptIdee"]];
+  ["feiern", "feiern"], ["spiel", "spiel"], ["striche", "striche"], ["vergleichzeigen", "vergleichZeigen"], ["hinweiszeigen", "hinweisZeigen"], ["wochenstreifen", "wochenstreifen"], ["rezeptidee", "rezeptIdee"], ["googlekal", "googleKalender"]];
 const auswahlText = id => { const o = $("#e-" + id); return o?.selectedOptions?.[0]?.textContent.replace(" (Standard)", "") || ""; };
 const EINST_SEITEN = [
+  ["konto", "☁️", "Konto und Abgleich", () => { const s = window.LZSync?.status?.(); return s?.an ? `angemeldet: ${s.email}` : "PC und Handy über dein Google-Konto verbinden"; }],
   ["challenge", "🎯", "Challenge", () => `${$("#e-ziel").value} pro Tag · ${$("#e-tage").value} Tage · ${$$(".planzeile").length} Pläne`],
   ["training", "💪", "Training", () => `Pause nach Satz: ${auswahlText("autopause")} · Satzgröße ${$("#e-satzanteil").value} % · Max-Test alle ${$("#e-testabstand").value} Tage`],
   ["kamera", "📷", "Kamera und Zählen", () => `Strenge ${auswahlText("strenge")} · speichern nach ${auswahlText("autospeichern")}`],
@@ -780,6 +803,7 @@ function einstMenue() {
 }
 function einstSeite(id) {
   const x = EINST_SEITEN.find(e => e[0] === id);
+  if (id === "konto") kontoZeichnen();
   $("#e-titel").textContent = x[2]; $("#e-zurueck").hidden = false; $("#e-menue").hidden = true;
   $$(".einst-seite").forEach(el => el.hidden = el.dataset.seite !== id);
   $("#d-einst .bogen").scrollTop = 0;
@@ -834,6 +858,7 @@ $("#e-restore-datei").onchange = async e => {
     if (!d.einstellungen || !d.tage) throw new Error();
     if (!confirm(`Sicherung vom ${j.gesichert ? datumLang(j.gesichert.slice(0, 10)) : "unbekannt"} laden? Die Daten auf diesem Handy werden ersetzt.`)) return;
     D = ergaenzen(d); REV++; speichern(); gezeichnet = -1; zeichne(); $("#d-einst").close(); toast("Sicherung geladen");
+    if (window.LZSync?.aktiv()) window.LZSync.neuerStand(D).catch(() => toast("Sicherung geladen – aber nicht ins Konto übertragen"));
   } catch { toast("Das ist keine gültige Sicherung."); }
 };
 $("#e-csv").onclick = () => {
@@ -872,6 +897,9 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["🗓️", "Stützpunkt ist jetzt auch dein Planer", "Start → Heute: Top 3, To-dos, „Kopf frei“ und deine Termine von heute. Start → Woche: Kalender mit Zeitraster. Tipp einfach „Zahnarzt Di 16 Uhr“ oder „Gym Mo Mi Fr 7 Uhr“ – die App versteht das. Termine ziehen zum Verschieben.", "2026.12.17-1"],
+  ["🔥", "Neuer Look „Glut“", "Fast schwarz mit orangem Leuchten, wie im Planer-Video. Die alten Looks (Tafel, Papier, Schwarz) gibt es weiter unter ⚙ → Darstellung.", "2026.12.17-1"],
+  ["🖥️", "Für den PC gemacht", "Auf großen Bildschirmen: Menü oben, Start in drei Spalten, die ganze Woche auf einen Blick. In Edge oder Chrome unter Windows über „App installieren“ wie ein eigenes Programm.", "2026.12.17-1"],
   ["💪", "Die App heißt jetzt Stützpunkt", "Liegestütz + Stützpunkt: deine Basis für Training, Essen und Schlaf. Deine Daten und die Adresse bleiben gleich. Auf dem Startbildschirm ändert sich der Name von selbst oder nach erneutem Hinzufügen.", "2026.12.16-3"],
   ["📸", "Bilder bei den Rezepten", "Fast jedes Rezept hat jetzt ein Foto aus dem Koch-Wiki: das eigene Foto, ein Beispielbild eines ähnlichen Gerichts oder ein Foto der Hauptzutat. Was es ist, steht am Bild.", "2026.12.16-3"],
   ["🛒", "Einkaufswagen", "Im Rezept siehst du gleich die Zutaten. Häkchen setzen, „In den Einkaufswagen“ tippen. Der Einkaufswagen sortiert nach Gängen im Supermarkt, fasst gleiche Zutaten zusammen, lässt sich abhaken und teilen. Salz, Öl & Co. sind als Vorrat erst mal abgewählt.", "2026.12.16-3"],
@@ -902,7 +930,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.16-3" → [2026, 12, 16, 3]
+// Versionen vergleichen: "2026.12.17-1" → [2026, 12, 16, 3]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);
@@ -960,4 +988,5 @@ function start() {
   if (p === "kamera") kameraAuf("liegestuetz");
   if (p === "nase") zaehlerAuf();
   if (p === "scan") setTimeout(() => window.scannerAuf?.(), 300);
+  if (p === "woche") { tab("start"); unterZeigen("p-start", "woche"); }
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f2e2b">
+<meta name="theme-color" content="#0c0a09">
 <title>Stützpunkt</title>
 <meta name="apple-mobile-web-app-title" content="Stützpunkt">
 <meta name="application-name" content="Stützpunkt">
@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.16-3">
+<link rel="stylesheet" href="style.css?v=2026.12.17-1">
 </head>
 <body data-tab="start">
 
@@ -20,6 +20,7 @@
   <div class="tagnr" id="tagnr">Tag 1<small>von 100</small></div>
   <div class="serie aus" id="serie" title="Tage am Stück geschafft">🔥 0</div>
   <button class="lvl" id="lvl" title="Dein Level">Lv 1</button>
+  <button class="icon-btn sync-knopf" id="btn-sync" aria-label="Abgleich" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18z"/></svg></button>
   <button class="icon-btn" id="btn-einst" aria-label="Einstellungen">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
   </button>
@@ -38,16 +39,58 @@
 <main>
   <!-- ================= START ================= -->
   <section class="panel" id="p-start" aria-label="Start">
-    <p class="marke" aria-hidden="true">Stützpunkt</p>
-    <div class="start-held">
-      <div class="start-kopf"><span class="start-zahl" id="start-zahl">0</span><span class="start-rest" id="start-rest">von 100 Liegestützen</span></div>
-      <div class="balken start-balken"><i id="start-balken" style="width:0"></i></div>
-      <div class="start-knoepfe"><button class="band" id="start-kamera"><span aria-hidden="true">📷</span> Kamera zählt</button><button class="zweit" id="start-zaehlen"><span aria-hidden="true">✋</span> Zählen</button></div>
+    <p class="marke" aria-hidden="true" data-u="heute">Stützpunkt</p>
+    <div class="dash" data-u="heute">
+      <div class="dash-a">
+        <div class="start-held">
+          <div class="start-kopf"><span class="start-zahl" id="start-zahl">0</span><span class="start-rest" id="start-rest">von 100 Liegestützen</span></div>
+          <div class="balken start-balken"><i id="start-balken" style="width:0"></i></div>
+          <div class="start-knoepfe"><button class="band" id="start-kamera"><span aria-hidden="true">📷</span> Kamera zählt</button><button class="zweit" id="start-zaehlen"><span aria-hidden="true">✋</span> Zählen</button></div>
+        </div>
+        <div class="wochenstreifen" id="wochenstreifen"></div>
+        <div class="heutekarte" id="heutekarte"></div>
+      </div>
+      <div class="dash-b">
+        <div class="karte pk" id="pk-top3">
+          <div class="pk-kopf"><span class="pk-label">Top 3</span><span class="pk-zahl" id="top3-zahl">0/3</span></div>
+          <ol class="pk-liste top3" id="top3-liste"></ol>
+        </div>
+        <div class="karte pk">
+          <div class="pk-kopf"><span class="pk-label">Heute im Kalender</span><span class="pk-zahl" id="heute-termine-zahl"></span><button class="pk-link" type="button" onclick="document.querySelector('#p-start [data-unter=woche]').click()">Woche →</button></div>
+          <ul class="pk-liste termine" id="heute-termine"></ul>
+        </div>
+      </div>
+      <div class="dash-c">
+        <div class="karte pk">
+          <div class="pk-kopf"><span class="pk-label">To-dos</span><span class="pk-zahl" id="todo-zahl"></span></div>
+          <form id="todo-neu" class="pk-neu"><input class="feld" id="todo-text" placeholder="Neue Aufgabe …" maxlength="200" autocomplete="off" enterkeyhint="done"><button class="mini-knopf" aria-label="Hinzufügen">+</button></form>
+          <ul class="pk-liste todos" id="todo-liste"></ul>
+        </div>
+        <div class="karte pk">
+          <div class="pk-kopf"><span class="pk-label">Kopf frei</span><button class="pk-link" type="button" id="kopf-sortieren" disabled>Sortieren →</button></div>
+          <textarea class="feld kopf" id="kopf-text" rows="4" placeholder="Alles raus, was im Kopf rumschwirrt – ein Gedanke pro Zeile. Zum Beispiel:&#10;Zahnarzt Di 16 Uhr&#10;Gym Mo Mi Fr 7 Uhr&#10;Mama anrufen"></textarea>
+          <p class="leise klein pk-hilfe">„Sortieren“ macht aus Zeilen mit Tag oder Uhrzeit Termine, der Rest wird zu To-dos.</p>
+        </div>
+      </div>
+      <div class="dash-d">
+        <ul class="startliste" id="start-dran"></ul>
+        <div class="kacheln" id="start-kacheln"></div>
+      </div>
     </div>
-    <div class="wochenstreifen" id="wochenstreifen"></div>
-    <div class="heutekarte" id="heutekarte"></div>
-    <ul class="startliste" id="start-dran"></ul>
-    <div class="kacheln" id="start-kacheln"></div>
+
+    <div class="woche" data-u="woche">
+      <div class="wo-kopf">
+        <button class="icon-btn" id="wo-zurueck" aria-label="Woche zurück">‹</button>
+        <h2 id="wo-titel">Woche</h2>
+        <button class="icon-btn" id="wo-vor" aria-label="Woche vor">›</button>
+        <button class="pk-link" id="wo-heute" type="button">Heute</button>
+        <span class="wo-rechts"><small class="leise" id="wo-google-stand"></small><button class="icon-btn" id="wo-google" type="button" aria-label="Google-Termine holen" title="Google-Termine holen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button></span>
+      </div>
+      <form class="wo-eingabe" id="wo-eingabe"><input class="feld" id="wo-text" placeholder="Tipp es, wie du es sagen würdest …" autocomplete="off" enterkeyhint="done"><button class="knopf haupt">Eintragen</button></form>
+      <div class="wo-beispiele"><button type="button" data-beispiel="Zahnarzt Di 16 Uhr">Zahnarzt Di 16 Uhr</button><button type="button" data-beispiel="Gym Mo Mi Fr 7 Uhr">Gym Mo Mi Fr 7 Uhr</button><button type="button" data-beispiel="Training jeden Donnerstag 18:30-20 Uhr">Training jeden Do 18:30–20 Uhr</button><button type="button" data-beispiel="Lernen morgen 14-16 Uhr">Lernen morgen 14–16 Uhr</button></div>
+      <div class="wo-box" id="wo-box"><div class="wo-raster" id="wo-raster"></div></div>
+      <p class="leise klein">Termin antippen zum Ändern. Ziehen zum Verschieben (am Handy erst kurz halten). Doppelklick auf eine freie Stelle legt einen Termin an. Google-Termine kannst du hier nur ansehen.</p>
+    </div>
   </section>
 
   <!-- ================= HEUTE ================= -->
@@ -409,7 +452,7 @@
   <div class="unten">
     <div id="k-titel" class="leise"></div>
     <div id="k-zahl">0<small>noch 100</small></div>
-    <div id="k-status">Kamera startet …</div>
+    <div id="ko-status">Kamera startet …</div>
     <div id="k-info">Handy seitlich hinstellen (1,5–2 m, ganzer Körper im Bild) oder vor dich (ca. 1 m vor den Kopf, Schultern und Hände im Bild). Die App erkennt selbst, von wo sie filmt.</div>
     <div id="k-form"></div>
     <div id="k-auto"><span id="k-auto-text"></span><button id="k-weiter">Weiter zählen</button></div>
@@ -560,6 +603,16 @@
 <dialog id="d-einst"><div class="bogen">
   <div class="einst-kopf"><button class="einst-zurueck" id="e-zurueck" hidden aria-label="Zurück zur Übersicht">‹</button><h2 id="e-titel">Einstellungen</h2></div>
   <ul class="einst-menue" id="e-menue"></ul>
+<section class="einst-seite" data-seite="konto" hidden>
+  <p class="leise" id="ko-status" style="margin:0"></p>
+  <div class="knoepfe"><button class="knopf haupt" id="ko-anmelden" type="button">Mit Google anmelden</button><button class="knopf" id="ko-abmelden" type="button" hidden>Abmelden</button></div>
+  <p class="leise klein" id="ko-nativ" hidden>In der Android-App (APK) lässt Google keine Anmeldung zu. Öffne Stützpunkt dafür in Chrome (geni2008.github.io/100x100) und tippe auf „Zum Startbildschirm hinzufügen“.</p>
+  <h3>Google Kalender</h3>
+  <div class="zeile"><label for="e-googlekal">Google-Termine im Kalender zeigen</label><input type="checkbox" id="e-googlekal"></div>
+  <p class="leise klein" id="ko-kal-info"></p>
+  <button class="knopf kurz" id="ko-kalender" type="button" hidden>Google-Termine jetzt holen</button>
+  <p class="leise klein">Die App liest deine Google-Termine nur (ändert nichts) und zeigt sie in der Woche. Was ein Gerät holt, sehen alle Geräte.</p>
+</section>
 <section class="einst-seite" data-seite="challenge" hidden>
   <div class="zeile"><label for="e-start">Start der Challenge</label><input type="date" id="e-start"></div>
   <div class="zeile"><label for="e-ziel">Liegestütze pro Tag</label><input type="number" id="e-ziel" min="1" max="1000" inputmode="numeric"></div>
@@ -614,7 +667,7 @@
 <section class="einst-seite" data-seite="darstellung" hidden>
   <p class="leise klein einst-info">Gilt nur für dieses Handy. Weniger Spiel-Elemente machen die App ruhiger.</p>
   <div class="zeile"><label for="e-thema">Aussehen</label>
-    <select id="e-thema"><option value="tafel">Tafel (dunkel)</option><option value="hell">Papier (hell)</option><option value="schwarz">Schwarz (spart Akku)</option><option value="system">wie das Handy</option></select></div>
+    <select id="e-thema"><option value="glut">Glut (dunkel, Standard)</option><option value="tafel">Tafel (grün)</option><option value="hell">Papier (hell)</option><option value="schwarz">Schwarz (spart Akku)</option><option value="system">wie das Handy</option></select></div>
   <div class="zeile"><label for="e-akzent">Farbe</label>
     <select id="e-akzent"><option value="gelb">Gelb</option><option value="gruen">Grün</option><option value="blau">Blau</option><option value="orange">Orange</option><option value="pink">Pink</option></select></div>
   <div class="zeile"><label for="e-schrift">Schriftgröße</label>
@@ -699,12 +752,37 @@
 </section>
 <section class="einst-seite" data-seite="info" hidden>
   <p id="e-version" class="leise"></p>
-  <p class="leise klein">Alle Daten bleiben auf diesem Handy. Ideen und Werte aus Hevy, Strong, Liftoff, Duolingo, MacroFactor, Strength Level und vielen Bewertungen anderer Apps.</p>
+  <p class="leise klein">Alle Daten bleiben auf deinen Geräten – und, wenn du dich anmeldest, in deinem eigenen Google-Konto (Firebase). Ideen und Werte aus Hevy, Strong, Liftoff, Duolingo, MacroFactor, Strength Level und vielen Bewertungen anderer Apps.</p>
   <button class="knopf kurz" id="e-neues" type="button">Alle Neuigkeiten zeigen</button>
 </section>
   <div class="knoepfe"><button class="knopf" id="e-abbruch">Abbrechen</button><button class="knopf haupt" id="e-speichern">Speichern</button></div>
 </div></dialog>
 
+
+<!-- ================= TERMIN ================= -->
+<dialog id="d-termin"><div class="bogen">
+  <h2 id="tm-kopf">Termin</h2>
+  <input class="feld" id="tm-titel" placeholder="Was?" maxlength="120" autocomplete="off">
+  <div class="zeile"><label for="tm-datum">Tag</label><input type="date" id="tm-datum"></div>
+  <div class="zeile"><label for="tm-ganz">Ganztägig</label><input type="checkbox" id="tm-ganz"></div>
+  <div class="zeile" id="tm-zeiten"><label>Zeit</label><span class="tm-zeit"><input type="time" id="tm-von" step="300"> – <input type="time" id="tm-bis" step="300"></span></div>
+  <div class="zeile"><label for="tm-wdh">Jede Woche</label><input type="checkbox" id="tm-wdh"></div>
+  <div class="tm-tage" id="tm-tage" hidden></div>
+  <div class="knoepfe"><button class="knopf" id="tm-loeschen" type="button">Löschen</button><button class="knopf" id="tm-nur-hier" type="button">Nur diesen Tag löschen</button></div>
+  <div class="knoepfe"><button class="knopf" id="tm-zu" type="button">Abbrechen</button><button class="knopf haupt" id="tm-speichern" type="button">Speichern</button></div>
+</div></dialog>
+<dialog id="d-gtermin"><div class="bogen">
+  <h2 id="tg-titel"></h2>
+  <p class="leise" id="tg-info"></p>
+  <p class="leise klein">Termin aus deinem Google Kalender – ändern kannst du ihn dort.</p>
+  <div class="knoepfe"><button class="knopf" id="tg-zu" type="button">Schließen</button><a class="knopf haupt" id="tg-link" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">In Google öffnen</a></div>
+</div></dialog>
+<dialog id="d-syncfrage"><div class="bogen">
+  <h2>Welche Daten sollen gelten?</h2>
+  <p class="leise">In deinem Konto sind schon Daten von einem anderen Gerät – und auf diesem Gerät auch. Ab jetzt gibt es nur noch einen gemeinsamen Stand.</p>
+  <p class="leise klein">Tipp: Meistens ist „aus dem Konto“ richtig (zum Beispiel, wenn du auf dem Handy angefangen hast und jetzt den PC dazunimmst). Die Daten von diesem Gerät werden vorher als Sicherung hier gemerkt.</p>
+  <div class="knoepfe" style="flex-direction:column"><button class="knopf haupt" id="sf-server" type="button">Daten aus dem Konto nehmen</button><button class="knopf" id="sf-hochladen" type="button">Daten von diesem Gerät nehmen</button><button class="knopf" id="sf-abbruch" type="button">Abbrechen (abmelden)</button></div>
+</div></dialog>
 
 <!-- ================= PLANK ================= -->
 <dialog id="d-plank"><div class="bogen">
@@ -780,17 +858,20 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.16-3"></script>
-<script src="lebensmittel.js?v=2026.12.16-3"></script>
-<script src="essen.js?v=2026.12.16-3"></script>
-<script src="einkauf.js?v=2026.12.16-3"></script>
-<script src="rezepte.js?v=2026.12.16-3"></script>
-<script src="koerper.js?v=2026.12.16-3"></script>
-<script src="verlauf.js?v=2026.12.16-3"></script>
-<script src="raenge.js?v=2026.12.16-3"></script>
-<script src="motivation.js?v=2026.12.16-3"></script>
-<script src="workout.js?v=2026.12.16-3"></script>
-<script src="ansicht.js?v=2026.12.16-3"></script>
+<script src="app.js?v=2026.12.17-1"></script>
+<script src="lebensmittel.js?v=2026.12.17-1"></script>
+<script src="essen.js?v=2026.12.17-1"></script>
+<script src="einkauf.js?v=2026.12.17-1"></script>
+<script src="rezepte.js?v=2026.12.17-1"></script>
+<script src="koerper.js?v=2026.12.17-1"></script>
+<script src="verlauf.js?v=2026.12.17-1"></script>
+<script src="raenge.js?v=2026.12.17-1"></script>
+<script src="motivation.js?v=2026.12.17-1"></script>
+<script src="workout.js?v=2026.12.17-1"></script>
+<script src="ansicht.js?v=2026.12.17-1"></script>
+<script src="planer.js?v=2026.12.17-1"></script>
+<script src="firebase-konfig.js?v=2026.12.17-1"></script>
 <script>start();</script>
+<script type="module" src="sync.mjs?v=2026.12.17-1"></script>
 </body>
 </html>

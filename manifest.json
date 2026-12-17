@@ -2,13 +2,13 @@
   "id": "./",
   "name": "Stützpunkt – 100 Tage, 100 Liegestütze",
   "short_name": "Stützpunkt",
-  "description": "Stützpunkt: 100 Tage, jeden Tag 100 Liegestütze – zählt mit der Kamera, dazu Essen, Rezepte, Trinken, Schlaf und Gewicht",
+  "description": "Stützpunkt: 100 Tage, jeden Tag 100 Liegestütze – dazu Planer mit Woche, To-dos und Top 3, Essen, Rezepte, Trinken, Schlaf und Gewicht. Auf PC und Handy.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#1f2e2b",
-  "theme_color": "#1f2e2b",
+  "background_color": "#0c0a09",
+  "theme_color": "#0c0a09",
   "lang": "de",
   "icons": [
     {
@@ -31,6 +31,17 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Woche planen",
+      "short_name": "Woche",
+      "url": "./?aktion=woche",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
     {
       "name": "Kamera zählt mit",
       "short_name": "Kamera",

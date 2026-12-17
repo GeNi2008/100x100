@@ -306,6 +306,7 @@ document.addEventListener("click", e => {
 function einstOeffnenSeite(id) { $("#btn-einst").click(); einstSeite(id); }
 const SYNC_TEXT = { live: "Alles abgeglichen", sendet: "Wird übertragen …", offline: "Offline – wird nachgeholt", verbindet: "Verbinde …", fehler: "Fehler beim Abgleich", abgemeldet: "Nicht angemeldet", aus: "Nicht angemeldet", "nicht eingerichtet": "Wird gerade eingerichtet" };
 function kontoZeichnen() {
+  window.LZSync?.vorladen?.();                                   // Firebase schon laden, damit das Anmelde-Fenster gleich aufgeht
   const s = window.LZSync?.status?.() || { zustand: window.FIREBASE_KONFIG ? "aus" : "nicht eingerichtet" };
   const nativ = typeof NATIV !== "undefined" && NATIV;
   $("#ko-status").innerHTML = s.an ? `Angemeldet als <b>${esc(s.email)}</b><br>${SYNC_TEXT[s.zustand] || s.zustand}${s.zuletzt ? ` · zuletzt ${new Date(s.zuletzt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : ""}${s.fehler ? `<br><span class="rottext">${esc(s.fehler)}</span>` : ""}`

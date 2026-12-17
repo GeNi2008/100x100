@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.17-2">
+<link rel="stylesheet" href="style.css?v=2026.12.17-3">
 </head>
 <body data-tab="start">
 
@@ -780,7 +780,8 @@
 <dialog id="d-syncfrage"><div class="bogen">
   <h2>Welche Daten sollen gelten?</h2>
   <p class="leise">In deinem Konto sind schon Daten von einem anderen Gerät – und auf diesem Gerät auch. Ab jetzt gibt es nur noch einen gemeinsamen Stand.</p>
-  <p class="leise klein">Tipp: Meistens ist „aus dem Konto“ richtig (zum Beispiel, wenn du auf dem Handy angefangen hast und jetzt den PC dazunimmst). Die Daten von diesem Gerät werden vorher als Sicherung hier gemerkt.</p>
+  <ul class="sf-vergleich" id="sf-vergleich"></ul>
+  <p class="leise klein">Nimm die Seite, auf der deine echten Daten sind – meistens die mit mehr Einträgen (hervorgehoben). Wenn du „aus dem Konto“ nimmst, werden die Daten von diesem Gerät vorher als Sicherung hier gemerkt.</p>
   <div class="knoepfe" style="flex-direction:column"><button class="knopf haupt" id="sf-server" type="button">Daten aus dem Konto nehmen</button><button class="knopf" id="sf-hochladen" type="button">Daten von diesem Gerät nehmen</button><button class="knopf" id="sf-abbruch" type="button">Abbrechen (abmelden)</button></div>
 </div></dialog>
 
@@ -858,20 +859,20 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.17-2"></script>
-<script src="lebensmittel.js?v=2026.12.17-2"></script>
-<script src="essen.js?v=2026.12.17-2"></script>
-<script src="einkauf.js?v=2026.12.17-2"></script>
-<script src="rezepte.js?v=2026.12.17-2"></script>
-<script src="koerper.js?v=2026.12.17-2"></script>
-<script src="verlauf.js?v=2026.12.17-2"></script>
-<script src="raenge.js?v=2026.12.17-2"></script>
-<script src="motivation.js?v=2026.12.17-2"></script>
-<script src="workout.js?v=2026.12.17-2"></script>
-<script src="ansicht.js?v=2026.12.17-2"></script>
-<script src="planer.js?v=2026.12.17-2"></script>
-<script src="firebase-konfig.js?v=2026.12.17-2"></script>
+<script src="app.js?v=2026.12.17-3"></script>
+<script src="lebensmittel.js?v=2026.12.17-3"></script>
+<script src="essen.js?v=2026.12.17-3"></script>
+<script src="einkauf.js?v=2026.12.17-3"></script>
+<script src="rezepte.js?v=2026.12.17-3"></script>
+<script src="koerper.js?v=2026.12.17-3"></script>
+<script src="verlauf.js?v=2026.12.17-3"></script>
+<script src="raenge.js?v=2026.12.17-3"></script>
+<script src="motivation.js?v=2026.12.17-3"></script>
+<script src="workout.js?v=2026.12.17-3"></script>
+<script src="ansicht.js?v=2026.12.17-3"></script>
+<script src="planer.js?v=2026.12.17-3"></script>
+<script src="firebase-konfig.js?v=2026.12.17-3"></script>
 <script>start();</script>
-<script type="module" src="sync.mjs?v=2026.12.17-2"></script>
+<script type="module" src="sync.mjs?v=2026.12.17-3"></script>
 </body>
 </html>

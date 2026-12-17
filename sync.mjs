@@ -40,12 +40,11 @@ async function laden() {
   const [a, au, fs] = await Promise.all([import(FB + "firebase-app.js"), import(FB + "firebase-auth.js"), import(FB + "firebase-firestore.js")]);
   F = { ...a, ...au, ...fs };
   app = F.initializeApp(window.FIREBASE_KONFIG);
-  auth = F.getAuth(app);
-  await F.setPersistence(auth, F.browserLocalPersistence);
+  auth = F.getAuth(app);                                          // merkt sich die Anmeldung von selbst (IndexedDB)
+  if (window.FIREBASE_EMULATOR) F.connectAuthEmulator(auth, "http://" + window.FIREBASE_EMULATOR.auth, { disableWarnings: true });
   try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
   catch { db = F.getFirestore(app); }
   if (window.FIREBASE_EMULATOR) {                                  // nur für Tests auf dem eigenen Rechner
-    F.connectAuthEmulator(auth, "http://" + window.FIREBASE_EMULATOR.auth, { disableWarnings: true });
     const [h, p] = window.FIREBASE_EMULATOR.firestore.split(":"); F.connectFirestoreEmulator(db, h, +p);
   }
   return F;
@@ -137,7 +136,22 @@ async function zusammenfassen() {
 }
 
 /* ---------- Verbindung nach der Anmeldung */
-const istLeer = d => !Object.keys(d.tage || {}).length && !Object.keys(d.essen || {}).length && !(d.tests || []).length && !Object.keys(d.koerper || {}).length && !(d.todos || []).length && !(d.termine || []).length;
+// Wie viel steckt in einem Datenstand? (für „leer?“ und für die Frage, welche Daten gelten sollen)
+function umfang(d) {
+  const saetze = Object.values(d.tage || {}).flatMap(t => t.saetze || []);
+  return { tage: Object.values(d.tage || {}).filter(t => (t.saetze || []).length).length, saetze: saetze.length, liegestuetze: saetze.reduce((a, x) => a + (+x.n || 0), 0),
+    essen: Object.values(d.essen || {}).reduce((a, l) => a + (l || []).length, 0), koerper: Object.keys(d.koerper || {}).length + (d.tests || []).length,
+    planer: (d.todos || []).length + (d.termine || []).length };
+}
+const istLeer = d => { const u = umfang(d); return !u.saetze && !u.essen && !u.koerper && !u.planer; };
+async function kontoStand(s) {                                 // Grundstand + alle Einträge = was gerade im Konto steht
+  const d = window.ergaenzen(await entpacken(s.data().z)), bis = s.data().bis?.toMillis?.() ?? 0;
+  const q = await F.getDocs(F.collection(...pfad("ops")));
+  const liste = q.docs.map(x => ({ id: x.id, ...x.data() })).map(x => ({ id: x.id, a: JSON.parse(x.a), c: x.c || 0, t: x.t?.toMillis?.() ?? null }))
+    .filter(o => o.t == null || o.t > bis).sort(vergleiche);
+  for (const o of liste) { try { window.wendeAn(d, o.a); } catch {} }
+  return d;
+}
 async function verbinden() {
   abmelder.forEach(f => f()); abmelder = []; ops.clear(); angewendet = []; basis = null; neuAufbauen = true;
   melde({ an: true, zustand: "verbindet", email: nutzer.email || "" });
@@ -148,9 +162,13 @@ async function verbinden() {
   if (!s || !s.exists()) {
     await neuerStand(window.lzDaten());                                   // erstes Gerät: eigene Daten hochladen
   } else if (vorher !== nutzer.uid && !istLeer(window.lzDaten())) {
-    const wahl = await window.syncFrage();                       // „server“ oder „hochladen“
-    if (wahl === "hochladen") await neuerStand(window.lzDaten());
-    else if (wahl !== "server") { await abmelden(); return; }
+    const konto = await kontoStand(s);
+    if (istLeer(konto)) await neuerStand(window.lzDaten());     // im Konto ist noch nichts Echtes: Daten von hier nehmen, ohne zu fragen
+    else {
+      const wahl = await window.syncFrage(umfang(konto), umfang(window.lzDaten()));   // „server“ oder „hochladen“
+      if (wahl === "hochladen") await neuerStand(window.lzDaten());
+      else if (wahl !== "server") { await abmelden(); return; }
+    }
   }
   localStorage.setItem("lz_sync_uid", nutzer.uid);
   // Grundstand live
@@ -186,15 +204,24 @@ async function verbinden() {
 }
 
 /* ---------- Anmelden / Abmelden */
+let beobachtet = null;
+function beobachten() {                                          // Firebase laden und auf An-/Abmeldung hören (nur einmal)
+  return beobachtet ||= (async () => {
+    await laden();
+    F.onAuthStateChanged(auth, async u => {
+      nutzer = u;
+      if (u) { try { await verbinden(); } catch (e) { melde({ zustand: "fehler", fehler: fehlerText(e) }); } }
+      else { abmelder.forEach(f => f()); abmelder = []; basis = null; melde({ an: false, zustand: "abgemeldet", email: "" }); }
+    });
+    try { await F.getRedirectResult(auth); } catch {}
+  })();
+}
 async function start() {
   if (!window.FIREBASE_KONFIG) { melde({ zustand: "nicht eingerichtet" }); return; }
-  await laden();
-  F.onAuthStateChanged(auth, async u => {
-    nutzer = u;
-    if (u) { try { await verbinden(); } catch (e) { melde({ zustand: "fehler", fehler: fehlerText(e) }); } }
-    else { abmelder.forEach(f => f()); abmelder = []; basis = null; melde({ an: false, zustand: "abgemeldet", email: "" }); }
-  });
-  try { await F.getRedirectResult(auth); } catch {}
+  // Firebase (gut 1 MB) nur laden, wenn dieses Gerät angemeldet ist oder gerade von der Google-Anmeldung zurückkommt
+  if (!localStorage.getItem("lz_sync_uid") && !localStorage.getItem("lz_sync_umleitung")) { melde({ zustand: "aus" }); return; }
+  localStorage.removeItem("lz_sync_umleitung");
+  await beobachten();
 }
 function anbieter(kalender) {
   const p = new F.GoogleAuthProvider();
@@ -203,10 +230,10 @@ function anbieter(kalender) {
   return p;
 }
 async function anmelden() {
-  await laden();
+  await beobachten();
   try { await F.signInWithPopup(auth, anbieter(false)); }
   catch (e) {
-    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") return F.signInWithRedirect(auth, anbieter(false));
+    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") { localStorage.setItem("lz_sync_umleitung", "1"); return F.signInWithRedirect(auth, anbieter(false)); }
     if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") throw e;
   }
 }
@@ -249,6 +276,6 @@ async function kalenderHolen() {
   return stand;
 }
 
-const testAnmelden = window.FIREBASE_EMULATOR ? async (email) => { await laden(); return F.signInWithCredential(auth, F.GoogleAuthProvider.credential(JSON.stringify({ sub: "test-" + email, email, email_verified: true }))); } : undefined;
-window.LZSync = { testAnmelden, zusammenfassen: () => zusammenfassen(), ops: () => ops.size, start, anmelden, abmelden, senden, neuerStand, kalenderHolen, status: () => status, kalender: () => kalenderStand, aktiv: () => !!nutzer };
+const testAnmelden = window.FIREBASE_EMULATOR ? async (email) => { await beobachten(); return F.signInWithCredential(auth, F.GoogleAuthProvider.credential(JSON.stringify({ sub: "test-" + email, email, email_verified: true }))); } : undefined;
+window.LZSync = { vorladen: () => window.FIREBASE_KONFIG && beobachten().catch(() => {}), testAnmelden, zusammenfassen: () => zusammenfassen(), ops: () => ops.size, start, anmelden, abmelden, senden, neuerStand, kalenderHolen, status: () => status, kalender: () => kalenderStand, aktiv: () => !!nutzer };
 start().catch(e => melde({ zustand: "fehler", fehler: e.message }));

@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.17-2";
+const APP_VERSION = "2026.12.17-3";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -246,10 +246,14 @@ window.syncUebernehmen = (d, neu) => {                 // Stand von anderen Ger�
   D = d; REV++; speichern(); if (neu) gezeichnet = -1;
   zeichne();
 };
-window.syncFrage = () => new Promise(fertig => {
+window.syncFrage = (konto, hier) => new Promise(fertig => {
   const d = $("#d-syncfrage");
-  $("#sf-server").onclick = () => { merken("lz_daten_vor_abgleich", D); d.close(); fertig("server"); };
-  $("#sf-hochladen").onclick = () => { if (confirm("Wirklich die Daten im Konto durch die von diesem Gerät ersetzen?")) { d.close(); fertig("hochladen"); } };
+  const zeile = u => `${tausender(u.liegestuetze)} Liegestütze an ${u.tage} Tagen · ${u.essen} Essens-Einträge · ${u.planer} Termine/To-dos`;
+  const mehrHier = hier.liegestuetze + hier.essen * 10 > konto.liegestuetze + konto.essen * 10;
+  $("#sf-vergleich").innerHTML = `<li${mehrHier ? "" : ' class="mehr"'}><b>Im Konto:</b> ${zeile(konto)}${mehrHier ? "" : " <i>– mehr</i>"}</li><li${mehrHier ? ' class="mehr"' : ""}><b>Auf diesem Gerät:</b> ${zeile(hier)}${mehrHier ? " <i>– mehr</i>" : ""}</li>`;
+  $("#sf-server").classList.toggle("haupt", !mehrHier); $("#sf-hochladen").classList.toggle("haupt", mehrHier);
+  $("#sf-hochladen").onclick = () => { if (confirm("Wirklich die Daten im Konto durch die von diesem Gerät ersetzen? Die anderen Geräte bekommen dann auch diese Daten.")) { d.close(); fertig("hochladen"); } };
+  $("#sf-server").onclick = () => { if (mehrHier && !confirm("Auf diesem Gerät ist mehr gespeichert. Trotzdem die Daten aus dem Konto nehmen? (Die Daten von hier werden als Sicherung gemerkt.)")) return; merken("lz_daten_vor_abgleich", D); d.close(); fertig("server"); };
   $("#sf-abbruch").onclick = () => { d.close(); fertig("abbruch"); };
   oeffne("#d-syncfrage");
 });
@@ -897,6 +901,7 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["☁️", "PC und Handy immer gleich", "⚙ → Konto und Abgleich → „Mit Google anmelden“, am besten zuerst auf dem Handy (da sind deine Daten), dann am PC. Danach ist alles überall sofort gleich, auch offline Eingetragenes wird nachgeholt. In der Woche holt ⟳ deine Google-Termine.", "2026.12.17-3"],
   ["📷", "Kamera zählt wieder", "Seit dem Planer-Update startete „Kamera zählt“ nicht mehr (ein Teil der Anzeige war versehentlich umbenannt). Ist repariert.", "2026.12.17-2"],
   ["🗓️", "Stützpunkt ist jetzt auch dein Planer", "Start → Heute: Top 3, To-dos, „Kopf frei“ und deine Termine von heute. Start → Woche: Kalender mit Zeitraster. Tipp einfach „Zahnarzt Di 16 Uhr“ oder „Gym Mo Mi Fr 7 Uhr“ – die App versteht das. Termine ziehen zum Verschieben.", "2026.12.17-1"],
   ["🔥", "Neuer Look „Glut“", "Fast schwarz mit orangem Leuchten, wie im Planer-Video. Die alten Looks (Tafel, Papier, Schwarz) gibt es weiter unter ⚙ → Darstellung.", "2026.12.17-1"],
@@ -931,7 +936,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.17-2" → [2026, 12, 16, 3]
+// Versionen vergleichen: "2026.12.17-3" → [2026, 12, 16, 3]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);

@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.17-1";
+const APP_VERSION = "2026.12.17-2";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -897,6 +897,7 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["📷", "Kamera zählt wieder", "Seit dem Planer-Update startete „Kamera zählt“ nicht mehr (ein Teil der Anzeige war versehentlich umbenannt). Ist repariert.", "2026.12.17-2"],
   ["🗓️", "Stützpunkt ist jetzt auch dein Planer", "Start → Heute: Top 3, To-dos, „Kopf frei“ und deine Termine von heute. Start → Woche: Kalender mit Zeitraster. Tipp einfach „Zahnarzt Di 16 Uhr“ oder „Gym Mo Mi Fr 7 Uhr“ – die App versteht das. Termine ziehen zum Verschieben.", "2026.12.17-1"],
   ["🔥", "Neuer Look „Glut“", "Fast schwarz mit orangem Leuchten, wie im Planer-Video. Die alten Looks (Tafel, Papier, Schwarz) gibt es weiter unter ⚙ → Darstellung.", "2026.12.17-1"],
   ["🖥️", "Für den PC gemacht", "Auf großen Bildschirmen: Menü oben, Start in drei Spalten, die ganze Woche auf einen Blick. In Edge oder Chrome unter Windows über „App installieren“ wie ein eigenes Programm.", "2026.12.17-1"],
@@ -930,7 +931,7 @@ const NEUIGKEITEN = [
   ["⚖️", "Trendgewicht und echter Verbrauch", "Glättet die Schwankungen der Waage und rechnet aus deinen Daten aus, wie viel du wirklich verbrauchst.", "2026.12.14-2"],
   ["📊", "Bestwerte, Erkenntnisse, Gewohnheit", "Deine Rekorde, was deine Daten verraten und wie fest die Gewohnheit schon sitzt.", "2026.12.14-2"],
 ];
-// Versionen vergleichen: "2026.12.17-1" → [2026, 12, 16, 3]
+// Versionen vergleichen: "2026.12.17-2" → [2026, 12, 16, 3]
 const versionTeile = v => String(v || "").split(/[.-]/).map(Number);
 function versionNeuer(a, b) {
   const x = versionTeile(a), y = versionTeile(b);

@@ -139,8 +139,12 @@ RENDER.push(function zeichneStart() {
   // Heute dran: höchstens vier kurze Punkte
   const dran = [], heute = heuteIso(), saetze = D.tage[heute]?.saetze || [];
   if (!h.geschafft && !h.pause && a.tagNr >= 1) {
-    const p = (D.einstellungen.plaene || []).find(x => !saetze.some(s => s.plan === x.wenn));
-    if (p) dran.push({ ic: "➡️", text: `Als Nächstes: <b>${esc(p.wenn)}</b>`, knopf: [`+${p.n}`, () => neuerSatz(p.n, { plan: p.wenn })], ziel: ["heute", "zaehlen"] });
+    const x = naechsterPlan(saetze, h.summe, a.ziel);
+    if (x) {
+      const titel = x.status === "spaeter" ? `Als Nächstes${x.uhr ? ` ab ${x.uhr}` : ""}` : x.status === "verpasst" ? "Nachholen" : "Als Nächstes";
+      const verp = x.verpasst.length && x.fehlt > 0 ? ` <small class="leise">· ${esc(x.verpasst.map(y => y.p.wenn).join(", "))} verpasst – die ${x.fehlt} irgendwann dazwischen nachholen</small>` : "";
+      dran.push({ ic: x.status === "verpasst" ? "↩️" : "➡️", text: `${titel}: <b>${esc(x.p.wenn)}</b>${verp}`, knopf: [`+${x.p.n}`, () => neuerSatz(x.p.n, { plan: x.p.wenn })], ziel: ["heute", "zaehlen"] });
+    }
   }
   const up = typeof uebungsplanHeute === "function" ? uebungsplanHeute() : null;
   if (up && up.offen.length) dran.push({ ic: "🏋️", text: `Übungsplan: <b>${up.offen.length === 1 ? esc(KATALOG_UEBUNGEN[up.offen[0].id].name) : `${up.offen.length} Übungen`}</b> offen`, ziel: ["heute", "uebungen"] });

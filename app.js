@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.20-1";
+const APP_VERSION = "2026.12.20-2";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -93,7 +93,7 @@ function leereDaten() {
     version: 2,
     einstellungen: {
       start: heuteIso(), ziel: 100, tage: 100, grund: "",
-      plaene: [{ wenn: "Aufstehen", n: 20 }, { wenn: "Mittagspause", n: 20 }, { wenn: "Feierabend", n: 30 }, { wenn: "Vor dem Schlafen", n: 30 }],
+      plaene: [{ wenn: "Aufstehen", n: 20, ab: "" }, { wenn: "Mittagspause", n: 20, ab: "11:00" }, { wenn: "Feierabend", n: 30, ab: "16:00" }, { wenn: "Vor dem Schlafen", n: 30, ab: "21:00" }],
       kcalZiel: 0, eiweissZiel: 0, khZiel: 0, fettZiel: 0, makroAuto: true, fettAnteil: 30, trinkZiel: 2000, schritteZiel: 0, rechner: {}, uebungsplan: [],
     },
     tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {}, workouts: [], einkauf: [], termine: [], todos: [], kopf: "",
@@ -406,8 +406,9 @@ RENDER.push(function zeichneTraining(vorher) {
   else if (vorTag) hw.textContent = `Die Challenge startet am ${datumLang(a.start)}.`;
   else hw.textContent = h.summe ? "Weiter so. Jeder Satz ist ein Strich." : "Noch nichts eingetragen. Der erste Satz ist der schwerste.";
 
-  $("#plaene").innerHTML = (e.plaene || []).map((p, i) => `<button class="plan${h.saetze.some(s => s.plan === p.wenn) ? " erledigt" : ""}" data-plan="${i}">
-    <span class="wenn">${esc(p.wenn)}</span><span class="n">+${p.n}</span></button>`).join("");
+  const PLAN_WANN = { jetzt: () => "jetzt dran", spaeter: x => x.uhr ? `ab ${x.uhr}` : "später", verpasst: () => "verpasst – nachholen", erledigt: () => "" };
+  $("#plaene").innerHTML = planStatus(h.saetze).map(x => `<button class="plan ${x.status}" data-plan="${x.i}" aria-label="${esc(x.p.wenn)}: ${x.p.n} Liegestütze${x.status === "erledigt" ? ", erledigt" : `, ${PLAN_WANN[x.status](x)}`}">
+    <span class="wenn">${esc(x.p.wenn)}</span><span class="n">+${x.p.n}</span>${x.status !== "erledigt" ? `<span class="wann">${PLAN_WANN[x.status](x)}</span>` : ""}</button>`).join("");
   $$("#plaene [data-plan]").forEach(b => b.onclick = () => { const p = e.plaene[+b.dataset.plan]; neuerSatz(p.n, { plan: p.wenn }); });
 
   const v = VARIANTEN[new Date().getDay()];
@@ -716,12 +717,42 @@ $("#plank-los").onclick = () => {
 };
 $("#plank-zu").onclick = () => { clearInterval(plankTimer); plankStart = 0; wachHalten(false); $("#d-plank").close(); };
 
+/* ================= Wenn-Dann-Pläne nach Uhrzeit =================
+   Jeder Plan kann eine Uhrzeit haben, ab der er dran ist (Mittagspause ab 11:00 …). Ist die Zeit erreicht,
+   springt „Als Nächstes“ zum neuen Plan, auch wenn der vorherige noch offen ist – der bleibt als „verpasst“ antippbar.
+   Ein Plan ohne Uhrzeit gilt ab dem Plan davor (der erste ab Tagesbeginn). */
+const PLAN_AB_STANDARD = { "Aufstehen": "", "Mittagspause": "11:00", "Feierabend": "16:00", "Vor dem Schlafen": "21:00" };
+const planAb = p => typeof p.ab === "string" ? p.ab : (PLAN_AB_STANDARD[p.wenn] ?? "");
+const minutenVon = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? Math.min(1439, +m[1] * 60 + +m[2]) : null; };
+function planStatus(saetze = D.tage[heuteIso()]?.saetze || [], jetzt = new Date()) {
+  const nun = jetzt.getHours() * 60 + jetzt.getMinutes();
+  let vorher = 0;
+  const l = (D.einstellungen.plaene || []).map((p, i) => {
+    const m = minutenVon(planAb(p)), ab = m == null ? vorher : m; vorher = Math.max(vorher, ab);
+    return { p, i, ab, uhr: m == null ? "" : planAb(p), erledigt: saetze.some(s => s.plan === p.wenn) };
+  });
+  const aktiv = Math.max(0, ...l.filter(x => x.ab <= nun).map(x => x.ab));
+  for (const x of l) x.status = x.erledigt ? "erledigt" : x.ab > nun ? "spaeter" : x.ab < aktiv ? "verpasst" : "jetzt";
+  return l;
+}
+// Was „Als Nächstes“ zeigt: der Plan von jetzt, sonst der nächste spätere, sonst ein verpasster zum Nachholen
+function naechsterPlan(saetze, summe, ziel) {
+  const l = planStatus(saetze), verpasst = l.filter(x => x.status === "verpasst");
+  const x = l.find(y => y.status === "jetzt") || l.find(y => y.status === "spaeter") || verpasst[0];
+  if (!x) return null;
+  const nochGeplant = l.filter(y => y.status === "jetzt" || y.status === "spaeter").reduce((s, y) => s + y.p.n, 0);
+  const fehlt = Math.max(0, (ziel || 0) - (summe || 0) - nochGeplant);
+  return Object.assign({}, x, { verpasst: verpasst.filter(y => y !== x), fehlt });
+}
+const planSignatur = () => planStatus().map(x => x.status).join();
+
 /* ================= Einstellungen ================= */
-function planZeile(p = { wenn: "", n: 20 }) {
+function planZeile(p = { wenn: "", n: 20, ab: "" }) {
   const z = document.createElement("div"); z.className = "planzeile";
   z.innerHTML = `<input class="p-wenn" maxlength="40" placeholder="Wenn …" value="${esc(p.wenn)}" aria-label="Wenn">
-    <input class="p-n" type="number" min="1" max="1000" inputmode="numeric" value="${p.n}" aria-label="Anzahl">
-    <button class="icon-btn" aria-label="Plan entfernen">×</button>`;
+    <button class="icon-btn" aria-label="Plan entfernen">×</button>
+    <label class="p-feld">ab<input class="p-ab" type="time" value="${esc(planAb(p))}" aria-label="ab Uhrzeit (leer = gleich nach dem Plan davor)"></label>
+    <label class="p-feld">Anzahl<input class="p-n" type="number" min="1" max="1000" inputmode="numeric" value="${p.n}"></label>`;
   z.querySelector("button").onclick = () => z.remove();
   $("#e-plaene").appendChild(z);
 }
@@ -820,7 +851,7 @@ $("#e-neues").onclick = () => { $("#d-einst").close(); neuigkeitenZeigen(NEUIGKE
 $("#e-speichern").onclick = () => {
   const ganz = (id, min, max, std) => { const v = parseInt($(id).value, 10); return v >= min && v <= max ? v : std; };
   const e = D.einstellungen;
-  const plaene = $$(".planzeile").map(z => ({ wenn: z.querySelector(".p-wenn").value.trim(), n: parseInt(z.querySelector(".p-n").value, 10) }))
+  const plaene = $$(".planzeile").map(z => ({ wenn: z.querySelector(".p-wenn").value.trim(), n: parseInt(z.querySelector(".p-n").value, 10), ab: minutenVon(z.querySelector(".p-ab").value) == null ? "" : z.querySelector(".p-ab").value }))
     .filter(p => p.wenn && p.n >= 1 && p.n <= 1000);
   aktion({ typ: "einstellungen", werte: {
     start: $("#e-start").value || e.start, ziel: ganz("#e-ziel", 1, 1000, e.ziel), tage: ganz("#e-tage", 1, 1000, e.tage),
@@ -903,6 +934,7 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["⏰", "Wenn-Dann-Pläne nach Uhrzeit", "„Als Nächstes“ springt ab Mittag zur Mittagspause, ab 16 Uhr zum Feierabend und ab 21 Uhr zu „Vor dem Schlafen“ – auch wenn der Plan davor noch offen ist. Verpasste Pläne bleiben antippbar. Uhrzeiten änderst du unter ⚙ → Challenge → Wenn-Dann-Pläne.", "2026.12.20-2"],
   ["🏋️", "Übungsplan mit Hantelübungen", "Training → Weitere Übungen → „Übungen auswählen“: Hantel-, Band- und Ausgleichsübungen mit Anleitung. Sätze, Wiederholungen, Gewicht und Tage festlegen, dann jeden Satz abhaken. Zählt für XP und den Körper-Rang – gut für Rücken und hintere Schulter, die bei Liegestützen fast nichts abbekommen.", "2026.12.20-1"],
   ["☁️", "PC und Handy immer gleich", "⚙ → Konto und Abgleich → „Mit Google anmelden“, am besten zuerst auf dem Handy (da sind deine Daten), dann am PC. Danach ist alles überall sofort gleich, auch offline Eingetragenes wird nachgeholt. In der Woche holt ⟳ deine Google-Termine.", "2026.12.17-3"],
   ["📷", "Kamera zählt wieder", "Seit dem Planer-Update startete „Kamera zählt“ nicht mehr (ein Teil der Anzeige war versehentlich umbenannt). Ist repariert.", "2026.12.17-2"],
@@ -981,8 +1013,11 @@ function start() {
   if (["start", "heute", "essen", "koerper", "tage", "tipps"].includes(h)) tab(h);
   else tab(["heute", "essen", "koerper", "tage"].includes(geraet.startseite) ? geraet.startseite : "start");
   zeichne();
-  let letzterTag = heuteIso();
-  setInterval(() => { if (heuteIso() !== letzterTag) { letzterTag = heuteIso(); gezeichnet = -1; zeichne(); } }, 30000);
+  let letzterTag = heuteIso(), letzterPlan = planSignatur();
+  setInterval(() => {   // neuer Tag oder ein Wenn-Dann-Plan ist jetzt dran → neu zeichnen
+    if (heuteIso() !== letzterTag) { letzterTag = heuteIso(); letzterPlan = planSignatur(); gezeichnet = -1; zeichne(); }
+    else if (planSignatur() !== letzterPlan) { letzterPlan = planSignatur(); zeichne(); }
+  }, 30000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { gezeichnet = -1; zeichne(); updatePruefen(); } });
   setTimeout(updatePruefen, 4000);
   $("#e-android").hidden = !!NATIV || !/Android/i.test(navigator.userAgent);

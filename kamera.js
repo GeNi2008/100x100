@@ -1,6 +1,6 @@
 // Kamera zählt mit: MediaPipe Pose erkennt den Körper, zaehllogik.mjs zählt, nach einer Pause wird der Satz gespeichert.
 import { FilesetResolver, PoseLandmarker } from "./mp/vision_bundle.mjs";
-import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.20-1";
+import { RepZaehler, UEBUNGEN } from "./zaehllogik.mjs?v=2026.12.20-2";
 
 const $ = s => document.querySelector(s);
 const akzent = () => getComputedStyle(document.documentElement).getPropertyValue("--band").trim() || "#f0c33c";

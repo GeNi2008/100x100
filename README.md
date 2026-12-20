@@ -12,6 +12,7 @@ Eine kleine App für die Challenge „100 Tage, jeden Tag 100 Liegestütze“.
 - Körper: Gewicht mit Trend, echter Verbrauch aus Essen und Gewichtstrend, Maße, Schlaf, Schritte, Samsung-Health-Import, Fortschrittsfotos
 
 - Körper-Rang: Rang pro Muskel (Holz bis Titan) aus bestem Satz und Wochenmenge, Figur vorne und hinten; Klimmzüge und Rudern als Übungen
+- Wenn-Dann-Pläne mit Uhrzeit (`ab`, Standard Mittagspause 11:00, Feierabend 16:00, Vor dem Schlafen 21:00): „Als Nächstes“ springt zur Uhrzeit weiter, verpasste Pläne bleiben antippbar (`planStatus`/`naechsterPlan` in app.js)
 - Übungsplan (`uebungen.js`): Menü mit 16 Hantel-, Band- und Ausgleichsübungen (Anleitung, Filter nach Gerät), Sätze, Wiederholungen, Gewicht und Tage festlegen, unter Training → Weitere Übungen jeden Satz abhaken; zählt für XP, Wochenbericht und den Fleiß im Körper-Rang. Plan in `einstellungen.uebungsplan`, abgehakte Sätze als normale Übungs-Einträge (mit `kg`)
 - Ernährungsziel: kcal, Eiweiß, Kohlenhydrate und Fett (automatisch: Fett 30 % nach DGE, Kohlenhydrate als Rest, oder selbst eintragen)
 - Rezepte (`rezepte.js`): 37 eigene Gerichte plus über 6.200 Rezepte aus Koch-Wiki und Wikibooks-Kochbuch (Ordner `rezepte/`, CC BY-SA, siehe `rezepte/LIZENZ.md`; Nährwerte aus den Zutaten geschätzt); eigene Gerichte: Nährwerte aus den Zutaten berechnet, sortiert nach dem Rest des Tages, Portion wird angepasst, Einkaufsliste, direkt eintragen; Suche nach Gericht oder Zutat; KI-Rezept aus dem, was da ist

@@ -14,7 +14,7 @@
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* Rückkehr von der Google-Anmeldung: Antwort aus der Adresse aufheben, bevor die App die Adresse liest */
 (function () { var h = location.hash; if (h.indexOf("state=") > -1 && (h.indexOf("access_token=") > -1 || h.indexOf("error=") > -1)) { sessionStorage.setItem("lz_oauth", h.slice(1)); history.replaceState(null, "", location.pathname + location.search + "#start"); } })();</script>
-<link rel="stylesheet" href="style.css?v=2026.12.20-1">
+<link rel="stylesheet" href="style.css?v=2026.12.20-2">
 </head>
 <body data-tab="start">
 
@@ -639,7 +639,7 @@
   <h3>Mein Grund</h3>
   <input class="feld" id="e-grund" maxlength="200" placeholder="Warum ziehst du das durch?">
   <h3>Wenn-Dann-Pläne</h3>
-  <p class="leise" style="margin:0">Wenn …, dann mache ich … Liegestütze.</p>
+  <p class="leise" style="margin:0">Wenn …, dann mache ich … Liegestütze. Mit Uhrzeit springt „Als Nächstes“ ab dann zum Plan, auch wenn der davor noch offen ist. Ohne Uhrzeit gilt der Plan gleich nach dem davor.</p>
   <div id="e-plaene"></div>
   <button class="textknopf" id="e-plan-neu">Plan hinzufügen</button>
 
@@ -878,21 +878,21 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.20-1"></script>
-<script src="lebensmittel.js?v=2026.12.20-1"></script>
-<script src="essen.js?v=2026.12.20-1"></script>
-<script src="einkauf.js?v=2026.12.20-1"></script>
-<script src="rezepte.js?v=2026.12.20-1"></script>
-<script src="koerper.js?v=2026.12.20-1"></script>
-<script src="verlauf.js?v=2026.12.20-1"></script>
-<script src="raenge.js?v=2026.12.20-1"></script>
-<script src="uebungen.js?v=2026.12.20-1"></script>
-<script src="motivation.js?v=2026.12.20-1"></script>
-<script src="workout.js?v=2026.12.20-1"></script>
-<script src="ansicht.js?v=2026.12.20-1"></script>
-<script src="planer.js?v=2026.12.20-1"></script>
-<script src="firebase-konfig.js?v=2026.12.20-1"></script>
+<script src="app.js?v=2026.12.20-2"></script>
+<script src="lebensmittel.js?v=2026.12.20-2"></script>
+<script src="essen.js?v=2026.12.20-2"></script>
+<script src="einkauf.js?v=2026.12.20-2"></script>
+<script src="rezepte.js?v=2026.12.20-2"></script>
+<script src="koerper.js?v=2026.12.20-2"></script>
+<script src="verlauf.js?v=2026.12.20-2"></script>
+<script src="raenge.js?v=2026.12.20-2"></script>
+<script src="uebungen.js?v=2026.12.20-2"></script>
+<script src="motivation.js?v=2026.12.20-2"></script>
+<script src="workout.js?v=2026.12.20-2"></script>
+<script src="ansicht.js?v=2026.12.20-2"></script>
+<script src="planer.js?v=2026.12.20-2"></script>
+<script src="firebase-konfig.js?v=2026.12.20-2"></script>
 <script>start();</script>
-<script type="module" src="sync.mjs?v=2026.12.20-1"></script>
+<script type="module" src="sync.mjs?v=2026.12.20-2"></script>
 </body>
 </html>

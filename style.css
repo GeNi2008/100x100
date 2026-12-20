@@ -71,6 +71,11 @@ body[data-tab="start"] #p-start, body[data-tab="heute"] #p-heute, body[data-tab=
 .plan .n { font-family:var(--display); font-weight:800; font-size:24px; line-height:1.05; }
 .plan.erledigt { border-color:transparent; background:transparent; outline:1.5px dashed var(--linie); outline-offset:-1.5px; }
 .plan.erledigt .n::after { content:" ✓"; color:var(--band); }
+.plan .wann { font-size:12px; color:var(--kreide-3); line-height:1.2; margin-top:2px; }
+.plan.jetzt { border-color:var(--band); }
+.plan.jetzt .wann { color:var(--band); font-weight:600; }
+.plan.verpasst { opacity:.62; border-style:dashed; }
+.plan.spaeter .n { color:var(--kreide-2); }
 .plan:active, .schnell button:active { transform:scale(.97); }
 .schnell { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-top:8px; }
 .schnell button { background:none; border:1.5px solid var(--linie); border-radius:var(--r); padding:10px 0;
@@ -168,7 +173,11 @@ input[type=checkbox] { width:22px; height:22px; accent-color:var(--band); }
 .arten { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
 .arten button { border:1.5px solid var(--linie); background:none; border-radius:18px; padding:6px 12px; font-size:14px; }
 .arten button[aria-pressed="true"] { background:var(--kreide); color:var(--tafel); border-color:var(--kreide); }
-.planzeile { display:grid; grid-template-columns:1fr 76px 36px; gap:8px; margin-top:8px; align-items:center; }
+.planzeile { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) 36px; padding-bottom:10px; border-bottom:1px dashed var(--linie); gap:8px; margin-top:8px; align-items:center; }
+.planzeile .p-wenn { grid-column:1 / 3; }
+.planzeile .p-feld { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--kreide-2); min-width:0; }
+.planzeile .p-feld input { flex:1; }
+.planzeile .p-feld:last-of-type { grid-column:2 / 4; }
 .planzeile input { background:var(--tafel); border:1.5px solid var(--linie); border-radius:8px; padding:8px 10px; min-width:0; }
 
 /* ---------- Zählen mit der Nase */

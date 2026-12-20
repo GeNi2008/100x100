@@ -71,7 +71,9 @@ body[data-tab="start"] #p-start, body[data-tab="heute"] #p-heute, body[data-tab=
 .plan .n { font-family:var(--display); font-weight:800; font-size:24px; line-height:1.05; }
 .plan.erledigt { border-color:transparent; background:transparent; outline:1.5px dashed var(--linie); outline-offset:-1.5px; }
 .plan.erledigt .n::after { content:" ✓"; color:var(--band); }
+.plan { position:relative; overflow:hidden; }
 .plan .wann { font-size:12px; color:var(--kreide-3); line-height:1.2; margin-top:2px; }
+.plan-balken { position:absolute; left:0; bottom:0; height:3px; background:var(--band); border-radius:0 2px 2px 0; }
 .plan.jetzt { border-color:var(--band); }
 .plan.jetzt .wann { color:var(--band); font-weight:600; }
 .plan.verpasst { opacity:.62; border-style:dashed; }

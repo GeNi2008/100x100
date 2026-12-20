@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.20-2";
+const APP_VERSION = "2026.12.20-3";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -407,9 +407,11 @@ RENDER.push(function zeichneTraining(vorher) {
   else hw.textContent = h.summe ? "Weiter so. Jeder Satz ist ein Strich." : "Noch nichts eingetragen. Der erste Satz ist der schwerste.";
 
   const PLAN_WANN = { jetzt: () => "jetzt dran", spaeter: x => x.uhr ? `ab ${x.uhr}` : "später", verpasst: () => "verpasst – nachholen", erledigt: () => "" };
-  $("#plaene").innerHTML = planStatus(h.saetze).map(x => `<button class="plan ${x.status}" data-plan="${x.i}" aria-label="${esc(x.p.wenn)}: ${x.p.n} Liegestütze${x.status === "erledigt" ? ", erledigt" : `, ${PLAN_WANN[x.status](x)}`}">
-    <span class="wenn">${esc(x.p.wenn)}</span><span class="n">+${x.p.n}</span>${x.status !== "erledigt" ? `<span class="wann">${PLAN_WANN[x.status](x)}</span>` : ""}</button>`).join("");
-  $$("#plaene [data-plan]").forEach(b => b.onclick = () => { const p = e.plaene[+b.dataset.plan]; neuerSatz(p.n, { plan: p.wenn }); });
+  const planL = planStatus(h.saetze);
+  $("#plaene").innerHTML = planL.map(x => { const teil = x.gemacht > 0 && !x.erledigt ? `${x.gemacht} von ${x.p.n} · ` : "";
+    return `<button class="plan ${x.status}" data-plan="${x.i}" aria-label="${esc(x.p.wenn)}: ${x.erledigt ? `${x.p.n} Liegestütze, erledigt` : `${teil}noch ${x.offen}, ${PLAN_WANN[x.status](x)}`}">
+    <span class="wenn">${esc(x.p.wenn)}</span><span class="n">+${x.erledigt ? x.p.n : x.offen}</span>${x.status !== "erledigt" ? `<span class="wann">${teil}${PLAN_WANN[x.status](x)}</span>` : ""}${teil ? `<span class="plan-balken" style="width:${Math.round(x.gemacht / x.p.n * 100)}%"></span>` : ""}</button>`; }).join("");
+  $$("#plaene [data-plan]").forEach(b => b.onclick = () => { const x = planL.find(y => y.i === +b.dataset.plan); neuerSatz(x.erledigt ? x.p.n : x.offen, { plan: x.p.wenn }); });
 
   const v = VARIANTEN[new Date().getDay()];
   $("#variante").innerHTML = `<b>Variante heute: ${v[0]}.</b> ${v[1]}`;
@@ -483,10 +485,12 @@ function neuerSatz(n, extra = {}) {
   const datum = extra.datum || heuteIso();
   const a = { typ: "satz", id: neueId(), datum, n, zeit: datum === heuteIso() ? jetztZeit() : `${datum}T12:00:00` };
   for (const f of SATZ_FELDER) if (extra[f] != null && extra[f] !== "") a[f] = extra[f];
+  const planVorher = datum === heuteIso() ? planStatus() : [];
   aktion(a);
   if (extra.test) aktion({ typ: "test", id: neueId(), datum, n });
   vibrieren(30);
-  if (!extra.still) toast(`${n} eingetragen`, () => aktion({ typ: "loeschen", id: a.id }));
+  const planFertig = planVorher.length ? planStatus().filter(x => x.erledigt && !planVorher[x.i]?.erledigt).map(x => x.p.wenn) : [];
+  if (!extra.still) toast(`${n} eingetragen${planFertig.length ? ` · ${planFertig.join(", ")} ✓` : ""}`, () => aktion({ typ: "loeschen", id: a.id }));
   if (!extra.still && !extra.test && geraet.autoPause > 0) pauseStart(geraet.autoPause);   // wie bei Hevy und Strong: Pause startet von selbst
   return a.id;
 }
@@ -720,7 +724,9 @@ $("#plank-zu").onclick = () => { clearInterval(plankTimer); plankStart = 0; wach
 /* ================= Wenn-Dann-Pläne nach Uhrzeit =================
    Jeder Plan kann eine Uhrzeit haben, ab der er dran ist (Mittagspause ab 11:00 …). Ist die Zeit erreicht,
    springt „Als Nächstes“ zum neuen Plan, auch wenn der vorherige noch offen ist – der bleibt als „verpasst“ antippbar.
-   Ein Plan ohne Uhrzeit gilt ab dem Plan davor (der erste ab Tagesbeginn). */
+   Ein Plan ohne Uhrzeit gilt ab dem Plan davor (der erste ab Tagesbeginn).
+   Jeder Satz zählt automatisch zum Plan, in dessen Zeit er eingetragen wurde (Kamera, Nase, +5 …). Was über das Ziel
+   hinausgeht, füllt zuerst verpasste Pläne davor auf (nachholen), dann die nächsten (vorarbeiten). */
 const PLAN_AB_STANDARD = { "Aufstehen": "", "Mittagspause": "11:00", "Feierabend": "16:00", "Vor dem Schlafen": "21:00" };
 const planAb = p => typeof p.ab === "string" ? p.ab : (PLAN_AB_STANDARD[p.wenn] ?? "");
 const minutenVon = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? Math.min(1439, +m[1] * 60 + +m[2]) : null; };
@@ -729,10 +735,25 @@ function planStatus(saetze = D.tage[heuteIso()]?.saetze || [], jetzt = new Date(
   let vorher = 0;
   const l = (D.einstellungen.plaene || []).map((p, i) => {
     const m = minutenVon(planAb(p)), ab = m == null ? vorher : m; vorher = Math.max(vorher, ab);
-    return { p, i, ab, uhr: m == null ? "" : planAb(p), erledigt: saetze.some(s => s.plan === p.wenn) };
+    return { p, i, ab, uhr: m == null ? "" : planAb(p), gemacht: 0 };
   });
+  // Sätze der Reihe nach auf die Pläne verteilen
+  const zeitMin = s => { const z = /T(\d{2}):(\d{2})/.exec(s.zeit || ""); return z ? +z[1] * 60 + +z[2] : 0; };
+  for (const s of [...saetze].sort((a, b) => (a.zeit || "").localeCompare(b.zeit || ""))) {
+    if (!l.length || s.test) continue;
+    let t = l.findIndex(x => x.p.wenn === s.plan);
+    if (t < 0) { const m = zeitMin(s); t = 0; l.forEach((x, j) => { if (x.ab <= m && x.ab >= l[t].ab) t = j; }); }
+    let n = s.n || 0;
+    for (const j of [t, ...l.map((_, j) => j).filter(j => j < t), ...l.map((_, j) => j).filter(j => j > t)]) {
+      if (n <= 0) break;
+      const dazu = Math.min(n, l[j].p.n - l[j].gemacht); if (dazu > 0) { l[j].gemacht += dazu; n -= dazu; }
+    }
+  }
   const aktiv = Math.max(0, ...l.filter(x => x.ab <= nun).map(x => x.ab));
-  for (const x of l) x.status = x.erledigt ? "erledigt" : x.ab > nun ? "spaeter" : x.ab < aktiv ? "verpasst" : "jetzt";
+  for (const x of l) {
+    x.offen = Math.max(0, x.p.n - x.gemacht); x.erledigt = x.offen === 0;
+    x.status = x.erledigt ? "erledigt" : x.ab > nun ? "spaeter" : x.ab < aktiv ? "verpasst" : "jetzt";
+  }
   return l;
 }
 // Was „Als Nächstes“ zeigt: der Plan von jetzt, sonst der nächste spätere, sonst ein verpasster zum Nachholen
@@ -740,7 +761,7 @@ function naechsterPlan(saetze, summe, ziel) {
   const l = planStatus(saetze), verpasst = l.filter(x => x.status === "verpasst");
   const x = l.find(y => y.status === "jetzt") || l.find(y => y.status === "spaeter") || verpasst[0];
   if (!x) return null;
-  const nochGeplant = l.filter(y => y.status === "jetzt" || y.status === "spaeter").reduce((s, y) => s + y.p.n, 0);
+  const nochGeplant = l.filter(y => y.status === "jetzt" || y.status === "spaeter").reduce((s, y) => s + y.offen, 0);
   const fehlt = Math.max(0, (ziel || 0) - (summe || 0) - nochGeplant);
   return Object.assign({}, x, { verpasst: verpasst.filter(y => y !== x), fehlt });
 }
@@ -934,6 +955,7 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["🧮", "Sätze zählen automatisch zum Plan", "Jeder Satz – mit Kamera, Nase oder +5/+10/+20 – zählt jetzt zum Wenn-Dann-Plan, in dessen Zeit du ihn machst. Der Knopf zeigt, wie viele noch fehlen (z. B. „12 von 20“). Was drüber ist, holt zuerst verpasste Pläne nach.", "2026.12.20-3"],
   ["⏰", "Wenn-Dann-Pläne nach Uhrzeit", "„Als Nächstes“ springt ab Mittag zur Mittagspause, ab 16 Uhr zum Feierabend und ab 21 Uhr zu „Vor dem Schlafen“ – auch wenn der Plan davor noch offen ist. Verpasste Pläne bleiben antippbar. Uhrzeiten änderst du unter ⚙ → Challenge → Wenn-Dann-Pläne.", "2026.12.20-2"],
   ["🏋️", "Übungsplan mit Hantelübungen", "Training → Weitere Übungen → „Übungen auswählen“: Hantel-, Band- und Ausgleichsübungen mit Anleitung. Sätze, Wiederholungen, Gewicht und Tage festlegen, dann jeden Satz abhaken. Zählt für XP und den Körper-Rang – gut für Rücken und hintere Schulter, die bei Liegestützen fast nichts abbekommen.", "2026.12.20-1"],
   ["☁️", "PC und Handy immer gleich", "⚙ → Konto und Abgleich → „Mit Google anmelden“, am besten zuerst auf dem Handy (da sind deine Daten), dann am PC. Danach ist alles überall sofort gleich, auch offline Eingetragenes wird nachgeholt. In der Woche holt ⟳ deine Google-Termine.", "2026.12.17-3"],

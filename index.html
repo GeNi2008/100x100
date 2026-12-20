@@ -14,7 +14,7 @@
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* Rückkehr von der Google-Anmeldung: Antwort aus der Adresse aufheben, bevor die App die Adresse liest */
 (function () { var h = location.hash; if (h.indexOf("state=") > -1 && (h.indexOf("access_token=") > -1 || h.indexOf("error=") > -1)) { sessionStorage.setItem("lz_oauth", h.slice(1)); history.replaceState(null, "", location.pathname + location.search + "#start"); } })();</script>
-<link rel="stylesheet" href="style.css?v=2026.12.20-2">
+<link rel="stylesheet" href="style.css?v=2026.12.20-3">
 </head>
 <body data-tab="start">
 
@@ -109,7 +109,7 @@
     <button data-u="zaehlen" class="zweit" id="btn-nase">Mit der Nase zählen<small>Handy unter dein Gesicht, bei jeder Wiederholung antippen</small></button>
 
     <div data-u="zaehlen" class="block">
-      <p class="block-titel">Wenn-Dann-Plan: antippen, wenn erledigt</p>
+      <p class="block-titel">Wenn-Dann-Plan: jeder Satz zählt zum Plan seiner Uhrzeit</p>
       <div class="plaene" id="plaene"></div>
       <div class="schnell">
         <button data-plus="5">+5</button><button data-plus="10">+10</button><button data-plus="20">+20</button>
@@ -878,21 +878,21 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.20-2"></script>
-<script src="lebensmittel.js?v=2026.12.20-2"></script>
-<script src="essen.js?v=2026.12.20-2"></script>
-<script src="einkauf.js?v=2026.12.20-2"></script>
-<script src="rezepte.js?v=2026.12.20-2"></script>
-<script src="koerper.js?v=2026.12.20-2"></script>
-<script src="verlauf.js?v=2026.12.20-2"></script>
-<script src="raenge.js?v=2026.12.20-2"></script>
-<script src="uebungen.js?v=2026.12.20-2"></script>
-<script src="motivation.js?v=2026.12.20-2"></script>
-<script src="workout.js?v=2026.12.20-2"></script>
-<script src="ansicht.js?v=2026.12.20-2"></script>
-<script src="planer.js?v=2026.12.20-2"></script>
-<script src="firebase-konfig.js?v=2026.12.20-2"></script>
+<script src="app.js?v=2026.12.20-3"></script>
+<script src="lebensmittel.js?v=2026.12.20-3"></script>
+<script src="essen.js?v=2026.12.20-3"></script>
+<script src="einkauf.js?v=2026.12.20-3"></script>
+<script src="rezepte.js?v=2026.12.20-3"></script>
+<script src="koerper.js?v=2026.12.20-3"></script>
+<script src="verlauf.js?v=2026.12.20-3"></script>
+<script src="raenge.js?v=2026.12.20-3"></script>
+<script src="uebungen.js?v=2026.12.20-3"></script>
+<script src="motivation.js?v=2026.12.20-3"></script>
+<script src="workout.js?v=2026.12.20-3"></script>
+<script src="ansicht.js?v=2026.12.20-3"></script>
+<script src="planer.js?v=2026.12.20-3"></script>
+<script src="firebase-konfig.js?v=2026.12.20-3"></script>
 <script>start();</script>
-<script type="module" src="sync.mjs?v=2026.12.20-2"></script>
+<script type="module" src="sync.mjs?v=2026.12.20-3"></script>
 </body>
 </html>

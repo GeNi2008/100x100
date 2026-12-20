@@ -143,7 +143,7 @@ RENDER.push(function zeichneStart() {
     if (x) {
       const titel = x.status === "spaeter" ? `Als Nächstes${x.uhr ? ` ab ${x.uhr}` : ""}` : x.status === "verpasst" ? "Nachholen" : "Als Nächstes";
       const verp = x.verpasst.length && x.fehlt > 0 ? ` <small class="leise">· ${esc(x.verpasst.map(y => y.p.wenn).join(", "))} verpasst – die ${x.fehlt} irgendwann dazwischen nachholen</small>` : "";
-      dran.push({ ic: x.status === "verpasst" ? "↩️" : "➡️", text: `${titel}: <b>${esc(x.p.wenn)}</b>${verp}`, knopf: [`+${x.p.n}`, () => neuerSatz(x.p.n, { plan: x.p.wenn })], ziel: ["heute", "zaehlen"] });
+      dran.push({ ic: x.status === "verpasst" ? "↩️" : "➡️", text: `${titel}: <b>${esc(x.p.wenn)}</b>${x.gemacht ? ` <small class="leise">${x.gemacht} von ${x.p.n}</small>` : ""}${verp}`, knopf: [`+${x.offen}`, () => neuerSatz(x.offen, { plan: x.p.wenn })], ziel: ["heute", "zaehlen"] });
     }
   }
   const up = typeof uebungsplanHeute === "function" ? uebungsplanHeute() : null;

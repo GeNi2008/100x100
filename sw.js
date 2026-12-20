@@ -1,7 +1,7 @@
 // Stützpunkt (früher 100 × 100): App ohne Internet bereithalten. Große Dateien (Erkennung, Scanner) werden beim ersten Gebrauch gespeichert.
 // Bei jedem Update: V hier, in index.html, app.js (APP_VERSION), kamera.js und version.json gleich setzen.
-const V = "2026.12.17-4", CACHE = "100x100-" + V;
-const SHELL = ["./", "index.html", ...["style.css", "app.js", "essen.js", "einkauf.js", "rezepte.js", "koerper.js", "lebensmittel.js", "verlauf.js", "raenge.js", "motivation.js", "workout.js", "ansicht.js", "planer.js", "firebase-konfig.js", "sync.mjs", "kamera.js", "zaehllogik.mjs"].map(f => `${f}?v=${V}`),
+const V = "2026.12.20-1", CACHE = "100x100-" + V;
+const SHELL = ["./", "index.html", ...["style.css", "app.js", "essen.js", "einkauf.js", "rezepte.js", "koerper.js", "lebensmittel.js", "verlauf.js", "raenge.js", "uebungen.js", "motivation.js", "workout.js", "ansicht.js", "planer.js", "firebase-konfig.js", "sync.mjs", "kamera.js", "zaehllogik.mjs"].map(f => `${f}?v=${V}`),
   "manifest.json", "icon-192.png", "icon-512.png", "badge-96.png",
   "fonts/big-shoulders-display-latin-800-normal.woff2", "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-600-normal.woff2"];
 const GROSS = /\/(mp|zx)\//;

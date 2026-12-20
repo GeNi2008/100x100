@@ -123,8 +123,10 @@ const KACHELN = [
       const q = questsJetzt(), f = q.filter(x => x.fertig).length, offen = q.find(x => !x.fertig);
       return { wert: `${f} von ${q.length}`, info: offen ? offen.titel : "alle geschafft ✓", anteil: f / q.length }; } },
   { id: "uebungen", ic: "🏋️", titel: "Weitere Übungen", zeigen: () => true, ziel: ["heute", "uebungen"], daten: () => {
+      const p = typeof uebungsplanHeute === "function" ? uebungsplanHeute() : null;
+      if (p && p.dran.length) return { wert: `${p.erledigt} von ${p.saetze}`, info: p.offen.length ? `Sätze · noch ${p.offen.map(x => KATALOG_UEBUNGEN[x.id].name).join(", ")}` : "Übungsplan heute geschafft ✓", anteil: p.erledigt / p.saetze };
       const l = D.uebungen[heuteIso()] || [], n = l.filter(u => u.typ !== "plank").reduce((x, u) => x + u.n, 0);
-      return { wert: n ? `${n} heute` : "–", info: "Kniebeugen, Sit-ups, Klimmzüge …" }; } },
+      return { wert: n ? `${n} heute` : "–", info: p && p.plan.length ? "Übungsplan: heute frei" : "Übungsplan, Kniebeugen, Klimmzüge …" }; } },
   { id: "tipps", ic: "💡", titel: "Tipps", zeigen: () => true, ziel: ["tipps"], daten: () => ({ wert: "Technik", info: "Kamera, Pausen, Essen" }) },
 ];
 RENDER.push(function zeichneStart() {
@@ -140,6 +142,8 @@ RENDER.push(function zeichneStart() {
     const p = (D.einstellungen.plaene || []).find(x => !saetze.some(s => s.plan === x.wenn));
     if (p) dran.push({ ic: "➡️", text: `Als Nächstes: <b>${esc(p.wenn)}</b>`, knopf: [`+${p.n}`, () => neuerSatz(p.n, { plan: p.wenn })], ziel: ["heute", "zaehlen"] });
   }
+  const up = typeof uebungsplanHeute === "function" ? uebungsplanHeute() : null;
+  if (up && up.offen.length) dran.push({ ic: "🏋️", text: `Übungsplan: <b>${up.offen.length === 1 ? esc(KATALOG_UEBUNGEN[up.offen[0].id].name) : `${up.offen.length} Übungen`}</b> offen`, ziel: ["heute", "uebungen"] });
   const letzter = D.tests[D.tests.length - 1];
   if (a.tagNr >= 1 && (!letzter || tageZwischen(letzter.datum, heute) >= (D.einstellungen.testAbstand || 14))) dran.push({ ic: "📈", text: "<b>Max-Test fällig</b> – ein Satz, so viele wie sauber gehen", ziel: ["heute", "uebungen"] });
   const v = VARIANTEN[new Date(zuMs(heute)).getUTCDay()];

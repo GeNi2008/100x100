@@ -14,7 +14,7 @@
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* Rückkehr von der Google-Anmeldung: Antwort aus der Adresse aufheben, bevor die App die Adresse liest */
 (function () { var h = location.hash; if (h.indexOf("state=") > -1 && (h.indexOf("access_token=") > -1 || h.indexOf("error=") > -1)) { sessionStorage.setItem("lz_oauth", h.slice(1)); history.replaceState(null, "", location.pathname + location.search + "#start"); } })();</script>
-<link rel="stylesheet" href="style.css?v=2026.12.17-4">
+<link rel="stylesheet" href="style.css?v=2026.12.20-1">
 </head>
 <body data-tab="start">
 
@@ -118,6 +118,11 @@
     </div>
 
 
+    <div data-u="uebungen" class="block" id="plan-block">
+      <div class="kopfzeile plan-kopf"><p class="block-titel" style="margin:0">Mein Übungsplan heute<span id="plan-stand"></span></p><button class="knopf-klein" id="btn-uebungsmenue">Übungen auswählen</button></div>
+      <div id="uebungsplan"></div>
+    </div>
+
     <div data-u="uebungen" class="block">
       <p class="block-titel">Workout: die Tagesmenge am Stück</p>
       <div class="workouts">
@@ -131,7 +136,7 @@
     <div data-u="uebungen" class="variante" id="maxtest"></div>
 
     <div data-u="uebungen" class="block">
-      <p class="block-titel">Weitere Übungen heute</p>
+      <p class="block-titel">Frei eintragen</p>
       <div id="uebungen"></div>
     </div>
 
@@ -373,8 +378,11 @@
     </section>
     <section>
       <h2>Rücken als Ausgleich</h2>
-      <p>Liegestütze trainieren nur die Vorderseite. Für Rücken und Bizeps (und deinen Körper-Rang) gibt es unter Training → Übungen <b>Klimmzüge</b> und <b>Rudern</b>.</p>
+      <p>Liegestütze trainieren Brust, vordere Schulter und Trizeps. Hintere Schulter und oberer Rücken bekommen fast nichts ab – mit der Zeit ziehen die Schultern nach vorn. Unter Training → Weitere Übungen → <b>Übungen auswählen</b> findest du Hantel-, Band- und Ausgleichsübungen zum Abhaken, dazu <b>Klimmzüge</b> und <b>Rudern</b>.</p>
       <ul>
+        <li><b>Faustregel:</b> pro Woche mindestens so viele Sätze ziehen wie drücken. Am besten 2–3 Tage pro Woche mit einem Tag Pause dazwischen.</li>
+        <li><b>Einarmiges Rudern mit Hantel:</b> einer der besten Ausgleiche. Ellbogen etwas vom Körper weg und Richtung untere Brust ziehen, dann bekommt die hintere Schulter mehr ab.</li>
+        <li><b>Mehr Gewicht?</b> Schaffst du alle Sätze sauber, beim nächsten Mal 1–2 Wiederholungen oder etwas mehr Gewicht (über ⚙ an der Übung).</li>
         <li><b>Rudern unter dem Tisch:</b> Nur an einem schweren, stabilen Tisch, der nicht kippen oder rutschen kann. Drunterlegen, Tischkante schulterbreit greifen, Körper gerade wie beim Liegestütz und die Brust zur Kante ziehen.</li>
         <li><b>Klimmzüge:</b> An einer fest montierten Stange. Geht noch keiner, langsam runterlassen üben – das zählt als Training, eintragen kannst du aber nur ganze.</li>
         <li>Eintragen mit „Satz eintragen“: ein Satz = so viele am Stück. Daraus rechnet die App deinen Rang.</li>
@@ -399,7 +407,7 @@
         <li>Muskelkater in den ersten ein, zwei Wochen ist normal.</li>
         <li>Stechender Schmerz in Schulter, Ellbogen oder Handgelenk ist es nicht: aufhören, Pause eintragen. Jeden Tag dieselbe Bewegung kann zu Überlastung führen, z. B. einer Sehnenentzündung.</li>
         <li>Handgelenke zwicken: auf Fäusten oder mit Liegestützgriffen arbeiten.</li>
-        <li>Ausgleich für den Rücken: ab und zu Rudern oder Klimmzüge.</li>
+        <li>Ausgleich für den Rücken: Übungsplan mit Rudern, Reverse Flys und Co. (Training → Weitere Übungen).</li>
         <li>Wenn ein Schmerz nach ein paar Tagen Pause nicht weggeht: zum Arzt.</li>
       </ul>
     </section>
@@ -567,6 +575,15 @@
   <div id="ek-liste"></div>
   <div class="knoepfe"><button type="button" class="knopf" id="ek-teilen">Teilen</button><button type="button" class="knopf" id="ek-abgehakt">Abgehakte weg</button></div>
   <div class="knoepfe" style="margin-top:8px"><button type="button" class="knopf" id="ek-leeren">Alles leeren</button><button type="button" class="knopf haupt" id="ek-zu">Fertig</button></div>
+</div></dialog>
+
+<!-- ================= ÜBUNGEN AUSWÄHLEN ================= -->
+<dialog id="d-uebungen"><div class="bogen">
+  <div class="kopfzeile"><h2 style="margin:0">🏋️ Übungen</h2><span class="leise" id="um-zahl"></span></div>
+  <p class="leise klein" style="margin:4px 0 10px">Antippen für Anleitung und Einstellungen. „+ In den Plan“ legt die Übung unter Training → Weitere Übungen zum Abhaken ab.</p>
+  <div class="arten um-filter" id="um-filter" role="group" aria-label="Nach Gerät filtern"></div>
+  <div id="um-liste"></div>
+  <div class="knoepfe"><button type="button" class="knopf haupt" id="um-zu">Fertig</button></div>
 </div></dialog>
 
 <!-- ================= KI ================= -->
@@ -861,20 +878,21 @@
 
 <div id="toast" role="status"><span id="toast-text"></span><button id="toast-knopf" hidden>Rückgängig</button></div>
 
-<script src="app.js?v=2026.12.17-4"></script>
-<script src="lebensmittel.js?v=2026.12.17-4"></script>
-<script src="essen.js?v=2026.12.17-4"></script>
-<script src="einkauf.js?v=2026.12.17-4"></script>
-<script src="rezepte.js?v=2026.12.17-4"></script>
-<script src="koerper.js?v=2026.12.17-4"></script>
-<script src="verlauf.js?v=2026.12.17-4"></script>
-<script src="raenge.js?v=2026.12.17-4"></script>
-<script src="motivation.js?v=2026.12.17-4"></script>
-<script src="workout.js?v=2026.12.17-4"></script>
-<script src="ansicht.js?v=2026.12.17-4"></script>
-<script src="planer.js?v=2026.12.17-4"></script>
-<script src="firebase-konfig.js?v=2026.12.17-4"></script>
+<script src="app.js?v=2026.12.20-1"></script>
+<script src="lebensmittel.js?v=2026.12.20-1"></script>
+<script src="essen.js?v=2026.12.20-1"></script>
+<script src="einkauf.js?v=2026.12.20-1"></script>
+<script src="rezepte.js?v=2026.12.20-1"></script>
+<script src="koerper.js?v=2026.12.20-1"></script>
+<script src="verlauf.js?v=2026.12.20-1"></script>
+<script src="raenge.js?v=2026.12.20-1"></script>
+<script src="uebungen.js?v=2026.12.20-1"></script>
+<script src="motivation.js?v=2026.12.20-1"></script>
+<script src="workout.js?v=2026.12.20-1"></script>
+<script src="ansicht.js?v=2026.12.20-1"></script>
+<script src="planer.js?v=2026.12.20-1"></script>
+<script src="firebase-konfig.js?v=2026.12.20-1"></script>
 <script>start();</script>
-<script type="module" src="sync.mjs?v=2026.12.17-4"></script>
+<script type="module" src="sync.mjs?v=2026.12.20-1"></script>
 </body>
 </html>

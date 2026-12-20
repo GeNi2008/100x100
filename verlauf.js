@@ -23,6 +23,10 @@ RENDER.push(function zeichneVerlauf() {
   const zeilen = [
     ["Liegestütze", `${tausender(summe)}`, `${geschafft} von 7 Tagen geschafft`],
     ["Kniebeugen / Sit-ups", `${extra("kniebeuge")} / ${extra("situp")}`, extra("plank") ? `Plank ${uhr(extra("plank"))}` : ""],
+    ...((() => { const l = tage.flatMap(t => (D.uebungen[t] || []).filter(u => u.quelle === "plan" || (typeof KATALOG_UEBUNGEN !== "undefined" && KATALOG_UEBUNGEN[u.typ] && !KATALOG_UEBUNGEN[u.typ].ref)));
+      if (!l.length) return [];
+      const namen = [...new Set(l.map(u => uebungInfo(u.typ)?.name || u.typ))];
+      return [["Übungsplan", `${l.length} ${l.length === 1 ? "Satz" : "Sätze"}`, namen.slice(0, 3).join(", ") + (namen.length > 3 ? " …" : "")]]; })()),
     ["Kalorien", essTage.length ? tausender(schnitt(essTage, "kcal")) : "–", essTage.length ? `im Schnitt, ${tausender(schnitt(essTage, "eiweiss"))} g Eiweiß` : "nichts eingetragen"],
     ["Trinken", trinkTage.length ? `${zahlDe(schnitt(trinkTage, "trinken") / 1000)} L` : "–", "im Schnitt pro Tag"],
     ["Schlaf", schlafTage.length ? `${zahlDe(schlafTage.reduce((s, x) => s + x.stunden, 0) / schlafTage.length)} h` : "–", energie.length ? `Energie ${ENERGIE[Math.round(energie.reduce((s, x) => s + x.energie, 0) / energie.length) - 1]}` : "im Schnitt"],

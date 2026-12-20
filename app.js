@@ -26,7 +26,7 @@ const zahl = (v, min = 0, max = 1e6) => { const n = Number(String(v).replace(","
 function laden(k, std) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : std; } catch { return std; } }
 function merken(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 const RENDER = [];
-const APP_VERSION = "2026.12.17-4";
+const APP_VERSION = "2026.12.20-1";
 let REV = 0; const MEMO = new Map();                    // Zwischenspeicher für Auswertungen, gilt bis zur nächsten Änderung
 function gemerkt(name, fn) {
   return (d, ...rest) => {
@@ -52,6 +52,8 @@ const VARIANTEN = {
   6: ["Hand-Release", "Unten kurz die Hände abheben, dann hoch. Ehrlicher geht kein Liegestütz."],
   0: ["Locker", "Über den Tag verteilen, kleine Sätze."],
 };
+// Name und XP einer Übung: feste Übungen (EXTRA) oder aus dem Übungsplan (uebungen.js)
+const uebungInfo = typ => EXTRA[typ] || (typeof KATALOG_UEBUNGEN !== "undefined" ? KATALOG_UEBUNGEN[typ] : null) || null;
 const EXTRA = {
   kniebeuge: { name: "Kniebeugen", einheit: "", kamera: true, xp: 0.5 },
   situp: { name: "Sit-ups", einheit: "", kamera: true, xp: 0.5 },
@@ -92,7 +94,7 @@ function leereDaten() {
     einstellungen: {
       start: heuteIso(), ziel: 100, tage: 100, grund: "",
       plaene: [{ wenn: "Aufstehen", n: 20 }, { wenn: "Mittagspause", n: 20 }, { wenn: "Feierabend", n: 30 }, { wenn: "Vor dem Schlafen", n: 30 }],
-      kcalZiel: 0, eiweissZiel: 0, khZiel: 0, fettZiel: 0, makroAuto: true, fettAnteil: 30, trinkZiel: 2000, schritteZiel: 0, rechner: {},
+      kcalZiel: 0, eiweissZiel: 0, khZiel: 0, fettZiel: 0, makroAuto: true, fettAnteil: 30, trinkZiel: 2000, schritteZiel: 0, rechner: {}, uebungsplan: [],
     },
     tage: {}, uebungen: {}, tests: [], essen: {}, gerichte: [], koerper: {}, schlaf: {}, schritte: {}, workouts: [], einkauf: [], termine: [], todos: [], kopf: "",
     meta: { erstellt: new Date().toISOString(), letzteSicherung: null },
@@ -174,7 +176,7 @@ function wendeAn(d, a) {
       break;
     }
     case "satzAendern": for (const t of Object.values(d.tage)) { const x = (t.saetze || []).find(y => y.id === a.id); if (x) { x.n = a.n; break; } } break;
-    case "uebung": tag("uebungen", a.datum).push({ id: a.id, typ: a.uebung, n: a.n, zeit: a.zeit, quelle: a.quelle || "" }); break;
+    case "uebung": { const u = { id: a.id, typ: a.uebung, n: a.n, zeit: a.zeit, quelle: a.quelle || "" }; if (a.kg) u.kg = a.kg; tag("uebungen", a.datum).push(u); break; }
     case "test": d.tests.push({ id: a.id, datum: a.datum, n: a.n }); d.tests.sort((x, y) => x.datum.localeCompare(y.datum)); break;
     case "essen": tag("essen", a.datum).push(a.eintrag); tag("essen", a.datum).sort((x, y) => (x.zeit || "").localeCompare(y.zeit || "")); break;
     case "essenAendern": for (const l of Object.values(d.essen)) { const x = l.find(e => e.id === a.id); if (x) { Object.assign(x, a.werte); break; } } break;
@@ -265,7 +267,7 @@ function loeschenMitRueckgaengig(id, text) {
   const [bereich, datum, o] = gefunden;
   toast(text || "Gelöscht", () => {
     if (bereich === "satz") aktion(Object.assign({ typ: "satz", datum }, o));
-    else if (bereich === "uebungen") aktion({ typ: "uebung", datum, id: o.id, uebung: o.typ, n: o.n, zeit: o.zeit, quelle: o.quelle });
+    else if (bereich === "uebungen") aktion({ typ: "uebung", datum, id: o.id, uebung: o.typ, n: o.n, zeit: o.zeit, quelle: o.quelle, kg: o.kg });
     else if (bereich === "essen") aktion({ typ: "essen", datum, eintrag: o });
     else if (bereich === "test") aktion(Object.assign({ typ: "test" }, o));
     else if (bereich === "gericht") aktion({ typ: "gericht", gericht: o });
@@ -320,7 +322,7 @@ function xpRoh(d) {
   const a = auswertung(d); let xp = 0;
   for (const t of Object.values(d.tage)) xp += (t.saetze || []).reduce((s, x) => s + x.n, 0);
   for (const x of a.liste) if (x.geschafft) xp += 50 + 3 * Math.min(x.serieBisher, 10);
-  for (const liste of Object.values(d.uebungen)) for (const u of liste) xp += u.n * (EXTRA[u.typ]?.xp || 0);
+  for (const liste of Object.values(d.uebungen)) for (const u of liste) xp += u.n * (uebungInfo(u.typ)?.xp || 0);
   xp += d.tests.length * 25;
   for (const [datum, liste] of Object.entries(d.essen)) {
     xp += Math.min(liste.filter(e => e.art !== "trinken").length, 5) * 4;
@@ -869,7 +871,7 @@ $("#e-csv").onclick = () => {
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const zeilen = [["Datum", "Uhrzeit", "Bereich", "Was", "Menge", "Einheit", "kcal", "Eiweiß", "KH", "Fett", "Info"]];
   for (const [d, t] of Object.entries(D.tage)) for (const s of t.saetze || []) zeilen.push([d, (s.zeit || "").slice(11, 16), "Liegestütze", ARTNAME[s.art] || "Normal", s.n, "", "", "", "", "", [s.plan, s.quelle].filter(Boolean).join(" ")]);
-  for (const [d, l] of Object.entries(D.uebungen)) for (const u of l) zeilen.push([d, (u.zeit || "").slice(11, 16), "Übung", EXTRA[u.typ]?.name || u.typ, u.n, u.typ === "plank" ? "s" : "", "", "", "", "", u.quelle]);
+  for (const [d, l] of Object.entries(D.uebungen)) for (const u of l) zeilen.push([d, (u.zeit || "").slice(11, 16), "Übung", uebungInfo(u.typ)?.name || u.typ, u.n, u.typ === "plank" ? "s" : "", "", "", "", "", [u.kg ? `${zahlDe(u.kg)} kg` : "", u.quelle].filter(Boolean).join(" ")]);
   for (const t of D.tests) zeilen.push([t.datum, "", "Max-Test", "Liegestütze", t.n, "", "", "", "", "", ""]);
   for (const [d, l] of Object.entries(D.essen)) for (const x of l) zeilen.push([d, (x.zeit || "").slice(11, 16), x.art === "trinken" ? "Trinken" : "Essen", x.name, x.menge, x.einheit, x.kcal, x.eiweiss, x.kh, x.fett, x.mahlzeit || ""]);
   for (const [d, k] of Object.entries(D.koerper)) zeilen.push([d, "", "Körper", "Gewicht", k.gewicht ?? "", "kg", "", "", "", "", ["brust", "bauch", "arm"].filter(m => k[m]).map(m => `${m} ${k[m]} cm`).join(", ")]);
@@ -901,6 +903,7 @@ function obsidianText() {
 
 /* ================= Neue Version ================= */
 const NEUIGKEITEN = [
+  ["🏋️", "Übungsplan mit Hantelübungen", "Training → Weitere Übungen → „Übungen auswählen“: Hantel-, Band- und Ausgleichsübungen mit Anleitung. Sätze, Wiederholungen, Gewicht und Tage festlegen, dann jeden Satz abhaken. Zählt für XP und den Körper-Rang – gut für Rücken und hintere Schulter, die bei Liegestützen fast nichts abbekommen.", "2026.12.20-1"],
   ["☁️", "PC und Handy immer gleich", "⚙ → Konto und Abgleich → „Mit Google anmelden“, am besten zuerst auf dem Handy (da sind deine Daten), dann am PC. Danach ist alles überall sofort gleich, auch offline Eingetragenes wird nachgeholt. In der Woche holt ⟳ deine Google-Termine.", "2026.12.17-3"],
   ["📷", "Kamera zählt wieder", "Seit dem Planer-Update startete „Kamera zählt“ nicht mehr (ein Teil der Anzeige war versehentlich umbenannt). Ist repariert.", "2026.12.17-2"],
   ["🗓️", "Stützpunkt ist jetzt auch dein Planer", "Start → Heute: Top 3, To-dos, „Kopf frei“ und deine Termine von heute. Start → Woche: Kalender mit Zeitraster. Tipp einfach „Zahnarzt Di 16 Uhr“ oder „Gym Mo Mi Fr 7 Uhr“ – die App versteht das. Termine ziehen zum Verschieben.", "2026.12.17-1"],

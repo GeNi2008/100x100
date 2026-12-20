@@ -924,3 +924,50 @@ html[data-thema="glut"] .tagnr small { font-family:ui-monospace, "Cascadia Mono"
 .sf-vergleich li { border:1px solid var(--linie); border-radius:10px; padding:8px 10px; font-size:14px; line-height:1.4; }
 .sf-vergleich li.mehr { border-color:var(--band); }
 .sf-vergleich i { color:var(--band); font-style:normal; font-weight:600; }
+
+/* ================= Übungsplan (uebungen.js) ================= */
+.plan-kopf { align-items:center; margin-bottom:8px; }
+#plan-stand { display:block; color:var(--kreide); font-weight:600; margin-top:2px; }
+#plan-stand:empty { display:none; }
+.plan-leer { background:var(--tafel-2); border:1.5px dashed var(--linie); border-radius:var(--r); padding:12px 14px; }
+.plan-leer p { margin:0; color:var(--kreide-2); }
+.plan-leer b { color:var(--kreide); }
+.planuebung { background:var(--tafel-2); border:1.5px solid var(--linie); border-radius:var(--r); padding:10px 12px 12px; margin-bottom:10px; }
+.planuebung.fertig { background:transparent; border-style:dashed; }
+.planuebung.fertig .pu-name b { color:var(--band); }
+.pu-kopf { display:flex; align-items:flex-start; gap:8px; }
+.pu-name { flex:1; min-width:0; text-align:left; background:none; border:0; padding:2px 0; color:inherit; }
+.pu-name b { display:block; font-size:17px; }
+.pu-name small { display:block; color:var(--kreide-2); font-size:14px; margin-top:1px; }
+.pu-edit { font-size:20px; line-height:1; min-width:44px; min-height:44px; margin:-6px -6px 0 0; }
+.pu-saetze { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.pu-satz { width:48px; height:48px; border-radius:50%; border:2px solid var(--linie); background:none; color:var(--kreide-2);
+  font-family:var(--display); font-weight:800; font-size:20px; display:grid; place-items:center; transition:transform .12s, background .15s; }
+.pu-satz:active { transform:scale(.92); }
+.pu-satz.ok { background:var(--band); border-color:var(--band); color:var(--band-text); }
+.pu-frei-titel { margin:12px 0 6px; }
+.pu-frei button small { color:var(--kreide-3); }
+#d-uebungen .bogen { max-height:92dvh; overflow:auto; }
+.um-filter { margin:0 0 4px; }
+.um-gruppe { font-size:15px; margin:18px 0 4px; color:var(--kreide); }
+.um-gruppe small { display:block; font-weight:400; color:var(--kreide-2); font-size:13px; }
+details.um-uebung { border-bottom:1px dashed var(--linie); }
+details.um-uebung > summary { list-style:none; display:flex; align-items:center; gap:10px; padding:10px 0; cursor:pointer; min-height:52px; }
+details.um-uebung > summary::-webkit-details-marker { display:none; }
+details.um-uebung > summary .t { flex:1; min-width:0; }
+details.um-uebung > summary .t b { display:block; }
+details.um-uebung > summary .t small { display:block; color:var(--kreide-2); font-size:13px; }
+.um-status { color:var(--band); font-size:13px; font-weight:600; white-space:nowrap; }
+.um-plus { width:30px; height:30px; flex:none; border-radius:50%; border:1.5px solid var(--linie); display:grid; place-items:center; color:var(--kreide-2); font-size:18px; }
+details.um-uebung[open] .um-plus { border-color:var(--band); color:var(--band); }
+.um-wie { color:var(--kreide-2); font-size:15px; margin:0 0 10px; }
+.um-felder { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+.um-felder input { width:100%; }
+.um-tage { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:5px; margin-bottom:6px; }
+.um-tage button { padding:8px 0; min-height:40px; }
+.um-felder label { justify-content:flex-end; }
+.um-rein { display:block; width:100%; margin:0 0 12px; }
+.um-raus { display:block; margin:8px 0 12px; padding:6px 0; }
+html[data-thema="glut"] .planuebung:not(.fertig), html[data-thema="glut"] .plan-leer { background:linear-gradient(180deg, rgba(255,245,235,.055), rgba(255,245,235,.022)); border:1px solid rgba(255,236,220,.09); border-radius:16px; }
+html[data-thema="glut"] .planuebung.fertig { border-radius:16px; border-color:rgba(255,236,220,.12); }
+html[data-thema="glut"] .pu-satz.ok { box-shadow:0 0 14px color-mix(in srgb, var(--band) 45%, transparent); }

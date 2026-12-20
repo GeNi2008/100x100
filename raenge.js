@@ -188,7 +188,7 @@ function muskelDetail(m, a) {
   const z = [];
   if (r.index < 0) {
     z.push(m.id === "ruecken" || m.id === "bizeps"
-      ? "Noch nicht trainiert. Liegestütze treffen Rücken und Bizeps kaum. Trag unter Training → Übungen Klimmzüge oder Rudern unter dem Tisch ein – das ist auch der beste Ausgleich zu den vielen Liegestützen."
+      ? "Noch nicht trainiert. Liegestütze treffen Rücken und Bizeps kaum. Leg dir unter Training → Weitere Übungen einen Übungsplan an (z. B. einarmiges Rudern mit Hantel) oder trag Klimmzüge oder Rudern unter dem Tisch ein – das ist auch der beste Ausgleich zu den vielen Liegestützen."
       : `Noch nicht trainiert. Trag unter Training → Übungen ${m.id === "bauch" ? "Sit-ups oder Plank" : "Kniebeugen"} ein.`);
   } else {
     z.push(`<b>Kraft</b>: ${m.quelle ? `bester Satz ${tausender(m.quelle.satz)} ${m.quelle.uebung === "plank" ? "Sekunden Plank" : eUeb} (letzte 90 Tage)` : `noch kein Satz ${UEBUNG_NAME[m.haupt]}`} → ${rangVon(m.kraft).text}`);
@@ -220,7 +220,7 @@ RENDER.push(function zeichneRaenge() {
     <details class="rangerklaerung"><summary>So funktionieren die Ränge</summary>
       <p>Jeder Muskel bekommt Punkte aus zwei Teilen: <b>Kraft</b> (60 %) ist dein bester Satz der letzten 90 Tage, verglichen mit den Werten von strengthlevel.com. <b>Fleiß</b> (40 %) ist, wie viele Wiederholungen du im Schnitt pro Woche machst (letzte 4 Wochen, am Anfang seit dem Start).</p>
       <p>Bei der Kraft heißt Bronze: besser als etwa 5 % der Sportler, Silber 20 %, Gold die Hälfte, Platin 80 %, Diamant 95 %, Titan deutlich darüber. Jeder Rang hat drei Stufen (I bis III). Der Körper-Rang ist der Schnitt aller Muskeln – ungeübte Muskeln ziehen ihn runter.</p>
-      <p>Liegestütze zählen für Brust, Trizeps, Schultern und ein bisschen Bauch. Enge Liegestütze geben mehr Trizeps, erhöhte mehr Schultern. Für Rücken und Bizeps brauchst du Klimmzüge oder Rudern. Hörst du auf zu trainieren, sinkt der Fleiß langsam wieder.</p>
+      <p>Liegestütze zählen für Brust, Trizeps, Schultern und ein bisschen Bauch. Enge Liegestütze geben mehr Trizeps, erhöhte mehr Schultern. Für Rücken und Bizeps brauchst du Klimmzüge oder Rudern. Übungen aus deinem Übungsplan (Hantel, Band) zählen für den Fleiß der Muskeln, die sie treffen – bei der Kraft zählen nur Liegestütze, Kniebeugen, Sit-ups, Plank, Klimmzüge und Rudern unter dem Tisch. Hörst du auf zu trainieren, sinkt der Fleiß langsam wieder.</p>
     </details>`;
   box.querySelectorAll("[data-muskel]").forEach(el => el.onclick = () => { muskelGewaehlt = el.dataset.muskel; zeichneRaenge(); });
 
